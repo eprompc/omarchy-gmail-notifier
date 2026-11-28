@@ -1,0 +1,179 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Dialogs
+import qs.Commons
+import qs.Ui as Ui
+
+Column {
+  id: editor
+  required property var panel
+  required property string accountId
+  property string app: "default"
+  property string identifier: ""
+  property var choices: []
+  property var imported: []
+  readonly property var selected: choices.find(function(item) { return item.id === app })
+  readonly property var profiles: app === "ferdium" ? mergeServices(selected ? selected.profiles : [], imported) : (selected ? selected.profiles : [])
+  readonly property string profileLabel: app === "ferdium" ? panel.tr("Servicio Gmail", "Gmail service") : panel.tr("Perfil del navegador", "Browser profile")
+  readonly property bool valid: app === "default" || (!!selected &&
+    (app === "ferdium" ? /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/.test(identifier)
+      : profiles.some(function(profile) { return profile.id === identifier })))
+  spacing: Style.space(8)
+
+  function mergeServices(detected, extra) {
+    return detected.concat(extra.filter(function(item) {
+      return !detected.some(function(known) { return known.id === item.id })
+    }))
+  }
+  function receive(packet) {
+    if (Array.isArray(packet.destinations)) choices = packet.destinations
+    if (Array.isArray(packet.ferdium_services)) imported = packet.ferdium_services
+  }
+  Component.onCompleted: {
+    var account = panel.account(accountId)
+    if (account && account.open_destination && typeof account.open_destination.app === "string") {
+      app = account.open_destination.app
+      identifier = String(account.open_destination.id || "")
+    }
+    panel.runAction(["list-destinations"])
+  }
+
+  FileDialog {
+    id: exportPicker
+    title: editor.panel.tr("Elige la exportación de Ferdium", "Choose a Ferdium export")
+    nameFilters: ["Ferdium (*.ferdium-data *.json)"]
+    onAccepted: editor.panel.runAction(["import-ferdium", String(selectedFile)])
+  }
+
+  Ui.Button {
+    text: editor.panel.tr("Volver a ajustes", "Back to settings")
+    bordered: true
+    focusable: true
+    onClicked: editor.panel.closeDestinationEditor()
+  }
+  Text {
+    width: parent.width
+    text: editor.panel.tr("Abrir correo con", "Open mail with")
+    textFormat: Text.PlainText
+    color: editor.panel.panelAccent
+    font.bold: true
+    font.pixelSize: editor.panel.configuredFontSize
+  }
+  Text {
+    width: parent.width
+    text: {
+      var account = editor.panel.account(editor.accountId)
+      return account ? account.email : ""
+    }
+    textFormat: Text.PlainText
+    elide: Text.ElideRight
+    color: editor.panel.foreground
+  }
+  Text {
+    width: parent.width
+    text: editor.panel.tr("Elige dónde abrir Gmail para esta cuenta. Usa Probar antes de guardar para comprobar que estás en la cuenta correcta.", "Choose where to open Gmail for this account. Use Test before saving to check you’re in the correct account.")
+    textFormat: Text.PlainText
+    color: editor.panel.foreground
+    wrapMode: Text.WordWrap
+  }
+  Controls.ComboBox {
+    width: parent.width
+    model: editor.choices.map(function(item) {
+      return item.id === "default" ? editor.panel.tr("Navegador predeterminado", "Default browser") : item.label
+    })
+    currentIndex: editor.choices.findIndex(function(item) { return item.id === editor.app })
+    Accessible.name: editor.panel.tr("Aplicación", "Application")
+    enabled: !editor.panel.isActionRunning
+    onActivated: function(index) {
+      editor.app = editor.choices[index].id
+      editor.identifier = ""
+    }
+  }
+  Text {
+    visible: editor.choices.length > 0 && !editor.selected
+    width: parent.width
+    wrapMode: Text.WordWrap
+    color: editor.panel.themeRed
+    textFormat: Text.PlainText
+    text: editor.panel.tr("La aplicación guardada ya no está disponible. Elige otra para cambiarla.", "The saved application is unavailable. Choose another to change it.")
+  }
+  Controls.ComboBox {
+    visible: editor.app !== "default" && editor.profiles.length > 0
+    width: parent.width
+    model: editor.profiles.map(function(profile) { return profile.label })
+    currentIndex: editor.profiles.findIndex(function(profile) { return profile.id === editor.identifier })
+    Accessible.name: editor.profileLabel
+    enabled: !editor.panel.isActionRunning
+    onActivated: function(index) {
+      editor.identifier = editor.profiles[index].id
+    }
+  }
+  Text {
+    visible: !!editor.selected && editor.app !== "default" && editor.app !== "ferdium" && !editor.valid
+    width: parent.width
+    wrapMode: Text.WordWrap
+    color: editor.panel.foreground
+    textFormat: Text.PlainText
+    text: editor.panel.tr("Selecciona un perfil existente. Si no aparece, abre el navegador con ese perfil y vuelve a detectar.", "Choose an existing profile. If it is missing, open that profile in the browser and scan again.")
+  }
+  Column {
+    visible: editor.app === "ferdium"
+    width: parent.width
+    spacing: Style.space(6)
+    Text {
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Ferdium abre el servicio de Gmail elegido. Si no aparece, importa una exportación local desde Ayuda de Ferdium o introduce el ID del servicio.", "Ferdium opens the selected Gmail service. If it is missing, import a local export from Ferdium’s Help menu or enter the service ID.")
+    }
+    Controls.TextField {
+      id: serviceInput
+      width: parent.width
+      text: editor.identifier
+      placeholderText: editor.panel.tr("Identificador del servicio", "Service ID")
+      maximumLength: 36
+      selectByMouse: true
+      enabled: !editor.panel.isActionRunning
+      onTextEdited: editor.identifier = text.trim()
+    }
+    Ui.Button {
+      width: parent.width
+      text: editor.panel.tr("Importar servicios de Ferdium", "Import Ferdium services")
+      bordered: true
+      focusable: true
+      enabled: !editor.panel.isActionRunning
+      onClicked: exportPicker.open()
+    }
+  }
+  Ui.Button {
+    width: parent.width
+    text: editor.panel.tr("Volver a detectar", "Scan again")
+    bordered: true
+    focusable: true
+    enabled: !editor.panel.isActionRunning
+    onClicked: editor.panel.runAction(["list-destinations"])
+  }
+  Row {
+    width: parent.width
+    spacing: Style.space(8)
+    Ui.Button {
+      objectName: "testDestination"
+      width: (parent.width - parent.spacing) / 2
+      text: editor.panel.tr("Probar", "Test")
+      bordered: true
+      focusable: true
+      enabled: editor.valid && !editor.panel.isActionRunning
+      onClicked: editor.panel.runAction(["test-destination", editor.app, editor.identifier])
+    }
+    Ui.Button {
+      objectName: "saveDestination"
+      width: (parent.width - parent.spacing) / 2
+      text: editor.panel.tr("Guardar destino", "Save destination")
+      bordered: true
+      focusable: true
+      enabled: editor.valid && !editor.panel.isActionRunning
+      onClicked: editor.panel.runAction(["set-destination", editor.accountId, editor.app, editor.identifier])
+    }
+  }
+}
