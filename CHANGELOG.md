@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3 — candidate
+
+- Choose where each account opens. Supported destinations include Chrome, Chromium, Firefox, Zen, Brave and Vivaldi profiles, Ferdium Gmail services and the default browser.
+- Discover browser profiles and local Ferdium services, import Gmail service IDs from a local Ferdium export, or enter a service UUID. Test a destination before saving.
+- Open Gmail from the account panel or settings and preserve all accounts, OAuth credentials and existing settings.
+- Update the plugin description so the Omarchy listing can show the new feature when published.
+
 ## 0.3.2 — candidate, OAuth setup help
 
 - Show a prominent HELP / AYUDA button when the Google client is missing, invalid or unreadable; explain that the plugin itself is installed.

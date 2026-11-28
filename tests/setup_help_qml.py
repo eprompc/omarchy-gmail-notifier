@@ -140,3 +140,63 @@ Rectangle {
     assert not warnings, '\n'.join(warnings)
     view.close()
     print('Qt guide rendering/navigation passed: EN/ES, auto locale, 360/448/720 widths, setup states and recovery. Host shims used; Omarchy desktop acceptance remains separate.')
+
+    # Load real destination controls in the same desktop-independent Qt host.
+    scheme_id = '1d1d4ba7-ab73-4ef5-9d15-a15e3431a931'
+    wrapper = folder/'Destinations.qml'
+    wrapper.write_text('''import QtQuick
+import %s as Plugin
+Item {
+  id: host
+  width: 376; height: 700
+  property color panelAccent: "#8fbcbb"
+  property color foreground: "#e5e7eb"
+  property color themeRed: "#ff7777"
+  property int configuredFontSize: 14
+  property bool isActionRunning: false
+  property string lastAction: ""
+  function tr(es, en) { return en }
+  function account(id) { return {email: "example@invalid.test"} }
+  function runAction(args) { lastAction = JSON.stringify(args) }
+  function closeDestinationEditor() {}
+  Plugin.MailDestination {
+    objectName: "destinations"
+    width: host.width
+    accountId: "test-account"
+    panel: host
+  }
+}''' % json.dumps(ROOT.as_uri()))
+    warnings.clear()
+    view = QQuickView()
+    view.engine().addImportPath(str(folder))
+    view.engine().warnings.connect(lambda errors: warnings.extend(str(e.toString()) for e in errors))
+    view.setSource(QUrl.fromLocalFile(str(wrapper)))
+    assert view.status() == QQuickView.Ready, [error.toString() for error in view.errors()]
+    view.show()
+    QTest.qWait(75)
+    editor = view.rootObject().findChild(QObject, 'destinations')
+    assert editor
+    assert json.loads(view.rootObject().property('lastAction')) == ['list-destinations']
+    js = view.engine().toScriptValue([
+        {'id': 'default', 'label': '', 'profiles': []},
+        {'id': 'chromium', 'label': 'Chromium', 'profiles': [{'id': 'Profile 2', 'label': 'Work'}]},
+        {'id': 'ferdium', 'label': 'Ferdium', 'profiles': [{'id': scheme_id, 'label': 'Personal'}]},
+    ])
+    editor.setProperty('choices', js)
+    save = editor.findChild(QObject, 'saveDestination')
+    test_destination = editor.findChild(QObject, 'testDestination')
+    for app_id, identifier in (('chromium', 'Profile 2'), ('ferdium', scheme_id)):
+        editor.setProperty('app', app_id)
+        editor.setProperty('identifier', 'unavailable')
+        QTest.qWait(10)
+        assert not save.isEnabled()
+        editor.setProperty('identifier', identifier)
+        QTest.qWait(10)
+        assert save.isEnabled() and test_destination.isEnabled()
+        test_destination.clicked.emit()
+        assert json.loads(view.rootObject().property('lastAction')) == ['test-destination', app_id, identifier]
+        save.clicked.emit()
+        assert json.loads(view.rootObject().property('lastAction')) == ['set-destination', 'test-account', app_id, identifier]
+    assert not warnings, '\n'.join(warnings)
+    view.close()
+    print('Qt destination editor passed: scan, invalid selection, test, and save for browser and Ferdium.')

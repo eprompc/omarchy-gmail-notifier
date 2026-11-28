@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "eprom.gmail-notifier",
   "name": "Gmail Notifier",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "author": "Eprom",
   "license": "GPL-3.0",
-  "description": "A lightweight per-account Gmail unread indicator for the Omarchy bar.",
+  "description": "Gmail unread alerts across monitors. Choose a profile in Chrome, Chromium, Firefox, Zen, Brave or Vivaldi, or a Gmail service in Ferdium, for each account.",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Gmail Notifier",
-    "description": "Shows unread Gmail accounts in the Omarchy bar and keeps new-mail alerts synchronized across monitors.",
+    "description": "Gmail alerts across monitors with per-account destinations in Chrome, Chromium, Firefox, Zen, Brave, Vivaldi and Ferdium.",
     "category": "Productivity",
     "allowMultiple": false,
     "defaultSection": "left"

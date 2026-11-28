@@ -70,6 +70,15 @@ dbus-run-session -- /usr/bin/python3 tests/dbus_integration.py
 
 One private Unix socket connects the widgets to a per-user Python service. Peer user IDs and directory/file permissions are checked. The service admits one network operation at a time and publishes its busy state to every monitor. Refresh controls are disabled while it runs, and duplicate requests are rejected rather than queued. Local settings and alert confirmations remain independent of network requests. The service exits after 60 seconds without clients and pending work. Disabling the plugin closes its clients. Account pausing disables that account’s polling and notifications.
 
+## Open Gmail in the app for each account
+
+Open the envelope, find an account in settings and choose **Open mail with…**. Select the default browser, a detected profile in **Chrome, Chromium, Firefox, Zen, Brave or Vivaldi**, or a **Ferdium** Gmail service. Use **Test** to check that the destination opens with the expected Gmail session, then save. **Open Gmail** or **Open Gmail service** is available from settings and from the account’s unread panel.
+
+- The selector checks standard Linux installations and supported Flatpak locations. An initialized profile must exist in that installation. Choose **Scan again** after creating a profile. A browser profile may hold several Google accounts; use a dedicated profile for predictable account selection.
+- Ferdium opens the configured Gmail service by its UUID. The selector can detect local services. For other setups, export through Ferdium’s **Help → Import/Export Configuration Data** and select the local file, or enter the service UUID. The widget uses only Gmail service names and IDs from that file.
+- Browser destinations open the Gmail web inbox and Ferdium activates its service. Selecting a message in the unread list does not open that exact message. Gmail IDs, sender, subject and credentials are excluded from external launch arguments.
+- If an existing application/profile is removed, the widget asks you to select a new destination. This preference is independent of the Gmail accounts, OAuth client and saved authorizations.
+
 ## Google OAuth setup
 
 The plugin reads a Google Desktop OAuth client configuration from:

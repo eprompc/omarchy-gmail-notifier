@@ -32,6 +32,7 @@ from contextlib import contextmanager
 import hmac
 import threading
 import desktop
+import destinations
 from storage import StorageError, locked, read_object, atomic_write, private_directory
 
 
@@ -831,6 +832,38 @@ def find_account(config: dict, account_id: str) -> dict | None:
     return next((a for a in config["accounts"] if a.get("id") == account_id), None)
 
 
+def destination_action(command, args):
+    if command == 'list-destinations' and not args:
+        return {'destinations': destinations.discover()}
+    if command == 'import-ferdium' and len(args) == 1:
+        return {'ferdium_services': destinations.import_ferdium_services(args[0])}
+    if command == 'test-destination' and len(args) == 2:
+        destinations.launch(*args)
+        return {}
+    if command == 'set-destination' and len(args) == 3:
+        account_id, app, identifier = args
+        destinations.validate(app, identifier)
+        with config_transaction() as config:
+            account = find_account(config, account_id)
+            if account is None:
+                raise destinations.DestinationError('account_missing')
+            if app == 'default':
+                account.pop('open_destination', None)
+            else:
+                account['open_destination'] = {'app': app, 'id': identifier}
+        return {}
+    if command == 'open-inbox' and len(args) == 1:
+        account = find_account(load_config(), args[0])
+        if account is None:
+            raise destinations.DestinationError('account_missing')
+        saved = account.get('open_destination', {'app': 'default', 'id': ''})
+        if not isinstance(saved, dict) or not all(isinstance(saved.get(k), str) for k in ('app', 'id')):
+            raise destinations.DestinationError('destination_missing')
+        destinations.launch(saved['app'], saved['id'])
+        return {}
+    raise destinations.DestinationError('launch_failed')
+
+
 def set_enabled(account_id: str, value: str) -> int:
     with config_transaction() as config:
         account = find_account(config, account_id)
@@ -972,6 +1005,9 @@ def main(argv: list[str]) -> int:
             emit(build_snapshot())
             return 0
         command, *args = argv
+        if command in {'list-destinations', 'import-ferdium', 'test-destination', 'set-destination', 'open-inbox'}:
+            emit(dict(destination_action(command, args), ok=True))
+            return 0
         if command == 'poll-one' and len(args) == 2:
             return poll_one(args[0], args[1] == 'true')
         if command in ("state", "check-setup") and not args:
@@ -1006,6 +1042,9 @@ def main(argv: list[str]) -> int:
             return 0
         emit({"ok": False, "error": "Unknown command"})
         return 2
+    except destinations.DestinationError as error:
+        emit({'ok': False, 'destination_error': str(error)})
+        return 1
     except (NotifierError, StorageError, OSError, ValueError, TypeError, KeyError) as error:
         emit({"ok": False, "error": str(error) if isinstance(error, (NotifierError, StorageError)) else "Operation failed; check configuration and desktop services."})
         return 1

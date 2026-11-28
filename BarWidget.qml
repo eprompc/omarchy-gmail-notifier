@@ -183,12 +183,16 @@ BarWidget {
           networkBusy = true
           if (completed[0] === "details" && opened && !settingsMode)
             pendingDetailsId = selectedAccountId
+        } else if (packet.destination_error && panelLoader.item) {
+          actionError = panelLoader.item.destinationError(packet.destination_error)
         } else if (packet.ok !== true) {
           actionError = String(packet.error || "The requested action failed")
         }
         if (packet.code !== "busy" && completed[0] === "update" && opened && !settingsMode)
           pendingDetailsId = selectedAccountId
         injectPanel()
+        if (["list-destinations", "import-ferdium", "set-destination"].indexOf(completed[0]) >= 0 && panelLoader.item)
+          panelLoader.item.destinationResult(completed[0], packet)
         Qt.callLater(startNextAction)
       }
     } catch (error) {

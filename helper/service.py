@@ -186,8 +186,12 @@ class Service:
                         self.retry_poll_at = time.monotonic() + 30
             self.publish()
             if client in self.clients:
-                self.send(client, {'type': 'result', 'request_id': request_id,
-                                   'ok': result.get('ok', False), 'error': result.get('error', '')})
+                reply = {'type': 'result', 'request_id': request_id,
+                         'ok': result.get('ok', False), 'error': result.get('error', '')}
+                for key in ('destinations', 'ferdium_services', 'destination_error'):
+                    if key in result:
+                        reply[key] = result[key]
+                self.send(client, reply)
 
     def poll_due(self):
         config = self.h.load_config()
@@ -271,7 +275,8 @@ class Service:
             raise ValueError('Invalid action')
         allowed = {'ack-alert', 'details', 'more-details', 'update', 'set-enabled', 'set-initial',
                    'set-notifications', 'set-interval', 'set-display', 'move-account', 'remove-account',
-                   'add-account', 'cancel-auth', 'language', 'check-setup'}
+                   'add-account', 'cancel-auth', 'language', 'check-setup', 'list-destinations',
+                   'set-destination', 'test-destination', 'open-inbox', 'import-ferdium'}
         if args[0] not in allowed:
             raise ValueError('Unsupported action')
         if args[0] == 'language' and len(args) == 2:

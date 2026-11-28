@@ -17,6 +17,8 @@ Panel {
   property var accounts: []
   property string selectedAccountId: ""
   property bool settingsMode: false
+  property string destinationAccountId: ""
+  onSettingsModeChanged: if (!settingsMode) destinationAccountId = ""
   property string lastError: ""
   property bool oauthReady: false
   property string oauthStatus: "missing"
@@ -86,6 +88,25 @@ Panel {
   function runAction(args) {
     if (!hostWidget || typeof hostWidget.runAction !== "function") return
     hostWidget.runAction(args)
+  }
+  function closeDestinationEditor() {
+    destinationAccountId = ""
+    contentScroll.contentY = 0
+  }
+  function destinationResult(command, packet) {
+    if (!destinationAccountId || !bodyLoader.item) return
+    if (command === "set-destination" && packet.ok === true) closeDestinationEditor()
+    else if (typeof bodyLoader.item.receive === "function") bodyLoader.item.receive(packet)
+  }
+  function destinationError(code) {
+    switch (code) {
+    case "destination_missing": return tr("El destino ya no está disponible. Elige otro en los ajustes de la cuenta.", "This destination is unavailable. Choose another in the account settings.")
+    case "invalid_service": return tr("Introduce el identificador completo del servicio de Ferdium.", "Enter the full Ferdium service ID.")
+    case "invalid_export": return tr("No se pudo leer la exportación local de Ferdium.", "Could not read the local Ferdium export.")
+    case "no_ferdium_services": return tr("La exportación no contiene servicios de Gmail.", "The export contains no Gmail services.")
+    case "account_missing": return tr("La cuenta ya no está disponible.", "The account is no longer available.")
+    default: return tr("No se pudo abrir el destino. Comprueba la aplicación y vuelve a probar.", "Could not open the destination. Check the application and try again.")
+    }
   }
   function setEnabled(item) {
     runAction(["set-enabled", item.id, item.enabled === false ? "true" : "false"])
@@ -215,12 +236,23 @@ Panel {
           }
 
           Loader {
+            id: bodyLoader
             width: parent.width
             height: item ? item.implicitHeight : 0
-            sourceComponent: root.settingsMode ? (root.helpMode ? setupHelpView : settingsView) : accountView
+            sourceComponent: root.settingsMode ? (root.helpMode ? setupHelpView
+              : root.destinationAccountId ? destinationView : settingsView) : accountView
           }
         }
       }
+    }
+  }
+
+  Component {
+    id: destinationView
+    MailDestination {
+      width: parent.width
+      panel: root
+      accountId: root.destinationAccountId
     }
   }
 
@@ -492,6 +524,32 @@ Panel {
             }
           }
 
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
+            Ui.Button {
+              width: (parent.width - parent.spacing) / 2
+              text: root.tr("Abrir correo con…", "Open mail with…")
+              bordered: true
+              focusable: true
+              enabled: !root.isActionRunning
+              onClicked: {
+                root.destinationAccountId = modelData.id
+                contentScroll.contentY = 0
+              }
+            }
+            Ui.Button {
+              width: (parent.width - parent.spacing) / 2
+              text: modelData.open_destination && modelData.open_destination.app === "ferdium"
+                ? root.tr("Abrir servicio de Gmail", "Open Gmail service")
+                : root.tr("Abrir Gmail", "Open Gmail")
+              bordered: true
+              focusable: true
+              enabled: !root.isActionRunning
+              onClicked: root.runAction(["open-inbox", modelData.id])
+            }
+          }
+
           Rectangle {
             visible: index < root.accounts.length - 1
             width: parent.width
@@ -715,6 +773,17 @@ Panel {
           anchors.verticalCenter: parent.verticalCenter
           onClicked: root.runAction(["update"])
         }
+      }
+
+      Ui.Button {
+        visible: !!parent.selected
+        text: parent.selected && parent.selected.open_destination && parent.selected.open_destination.app === "ferdium"
+          ? root.tr("Abrir servicio de Gmail", "Open Gmail service")
+          : root.tr("Abrir Gmail", "Open Gmail")
+        bordered: true
+        focusable: true
+        enabled: !root.isActionRunning
+        onClicked: root.runAction(["open-inbox", root.selectedAccountId])
       }
 
       Rectangle {
