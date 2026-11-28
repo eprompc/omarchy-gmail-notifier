@@ -184,10 +184,23 @@ def ferdium_available():
     return bool(ferdium_handler() or shutil.which('ferdium'))
 
 
+def is_gmail_service(recipe, custom_url):
+    if recipe == 'gmail':
+        return True
+    if recipe != 'customwebsite' or not isinstance(custom_url, str) or len(custom_url) > 4096:
+        return False
+    try:
+        parsed = urlsplit(custom_url)
+        return parsed.scheme == 'https' and parsed.hostname == 'mail.google.com' and parsed.username is None
+    except ValueError:
+        return False
+
+
 def gmail_services(rows):
     services = {}
-    for service_id, name, recipe in rows:
-        if recipe == 'gmail' and isinstance(service_id, str) and SERVICE_ID.fullmatch(service_id):
+    for service_id, name, recipe, custom_url in rows:
+        if (is_gmail_service(recipe, custom_url) and isinstance(service_id, str)
+                and SERVICE_ID.fullmatch(service_id)):
             services[service_id] = {'id': service_id, 'label': label_for(name, 'Gmail') + ' · ' + service_id[:8]}
         if len(services) >= MAX_CHOICES:
             break
@@ -196,7 +209,7 @@ def gmail_services(rows):
 
 def local_ferdium_services():
     base = Path.home() / '.var/app/org.ferdium.Ferdium/config'
-    roots = [config_home() / 'Ferdium', base / 'Ferdium']
+    roots = [parent / name for parent in (config_home(), base) for name in ('Ferdium', 'ferdium')]
     if os.environ.get('FERDIUM_APPDATA_DIR'):
         roots.insert(0, Path(os.environ['FERDIUM_APPDATA_DIR']))
     for root in dict.fromkeys(roots):
@@ -206,15 +219,22 @@ def local_ferdium_services():
             if (not path.is_absolute() or not stat.S_ISREG(info.st_mode)
                     or info.st_uid != os.getuid() or info.st_size > 128 * 1024 * 1024):
                 continue
-            # Immutable mode avoids creating SQLite sidecars in Ferdium's store.
-            # Use a freshly exported file for remote services or a changing DB.
-            with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=0.2)) as db:
+            # A live DB can have committed changes in SQLite's WAL. Immutable
+            # mode skips those changes and may hide services until Ferdium exits.
+            with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=0.2)) as db:
+                db.execute('PRAGMA query_only=ON')
                 db.execute('PRAGMA trusted_schema=OFF')
                 instructions = iter(range(200))
                 db.set_progress_handler(lambda: int(next(instructions, None) is None), 1000)
                 rows = db.execute(
-                    'SELECT serviceId, name, recipeId FROM services WHERE recipeId = ? LIMIT ?',
-                    ('gmail', MAX_CHOICES),
+                    '''
+                    SELECT serviceId, name, recipeId,
+                           CASE WHEN recipeId = 'customwebsite' AND json_valid(settings)
+                                THEN json_extract(settings, '$.customUrl') END
+                    FROM services WHERE recipeId IN ('gmail', 'customwebsite')
+                    ORDER BY recipeId = 'gmail' DESC LIMIT ?
+                    ''',
+                    (MAX_CHOICES,),
                 ).fetchall()
             yield from gmail_services(rows)
         except (OSError, sqlite3.Error, ValueError):
@@ -232,10 +252,22 @@ def import_ferdium_services(uri):
         data = read_json(path)
         if not isinstance(data, dict) or not isinstance(data.get('services'), list):
             raise ValueError
-        result = gmail_services(
-            (row.get('serviceId'), row.get('name'), row.get('recipeId'))
-            for row in data['services'] if isinstance(row, dict)
-        )
+        def export_rows():
+            for row in data['services']:
+                if not isinstance(row, dict):
+                    continue
+                settings = row.get('settings')
+                # Ferdium's service rows can serialize settings as JSON text.
+                if isinstance(settings, str) and len(settings) <= 64 * 1024:
+                    try:
+                        settings = json.loads(settings)
+                    except (ValueError, RecursionError):
+                        settings = None
+                custom_url = settings.get('customUrl') if isinstance(settings, dict) else None
+                yield (row.get('serviceId') or row.get('id'), row.get('name'), row.get('recipeId'),
+                       row.get('customUrl') or custom_url)
+
+        result = gmail_services(export_rows())
     except (OSError, ValueError, RecursionError):
         raise DestinationError('invalid_export') from None
     if not result:

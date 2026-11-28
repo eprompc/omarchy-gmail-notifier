@@ -128,6 +128,37 @@ class MailDestinations(unittest.TestCase):
             with self.assertRaisesRegex(d.DestinationError, 'invalid_export'):
                 d.import_ferdium_services(bad)
 
+    def test_discovers_live_ferdium_services_before_wal_checkpoint(self):
+        config_root = self.root / '.var/app/org.ferdium.Ferdium/config'
+        folder = config_root / 'ferdium'
+        folder.mkdir(parents=True)
+        path = folder / 'server.sqlite'
+        writer = sqlite3.connect(path)
+        self.addCleanup(writer.close)
+        writer.execute('CREATE TABLE services(serviceId, name, recipeId, settings)')
+        writer.execute('PRAGMA journal_mode=WAL')
+        writer.execute('PRAGMA wal_autocheckpoint=0')
+        with writer:
+            writer.executemany('INSERT INTO services VALUES (?, ?, ?, ?)', [
+                (GMAIL_ID, 'Inbox A', 'gmail', '{}'),
+                (OTHER_GMAIL_ID, 'Inbox B', 'customwebsite', '{"customUrl":"https://mail.google.com/mail/"}'),
+                (OTHER_RECIPE_ID, 'Not Gmail', 'customwebsite', '{"customUrl":"https://mail.google.com.example.invalid/"}'),
+            ])
+        before = path.read_bytes()
+        with patch.dict(os.environ, {'XDG_CONFIG_HOME': str(self.root / '.config'), 'FERDIUM_APPDATA_DIR': ''}), \
+                patch.object(d.Path, 'home', return_value=self.root):
+            self.assertEqual({p['id'] for p in d.local_ferdium_services()}, {GMAIL_ID, OTHER_GMAIL_ID})
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_custom_gmail_export_with_serialized_settings(self):
+        path = self.root / 'accounts.ferdium-data'
+        path.write_text(json.dumps({'services': [
+            {'id': GMAIL_ID, 'recipeId': 'customwebsite', 'name': 'Gmail',
+             'settings': json.dumps({'customUrl': 'https://mail.google.com/mail/'})},
+            {'id': OTHER_GMAIL_ID, 'recipeId': 'customwebsite', 'customUrl': 'https://mail.google.com@other.invalid/'},
+        ]}))
+        self.assertEqual([x['id'] for x in d.import_ferdium_services(path.as_uri())], [GMAIL_ID])
+
     def test_ferdium_routes_two_services_by_uuid_and_refuses_other_schemes(self):
         handler = Mock()
         with patch.object(d, 'ferdium_handler', return_value=handler), patch.object(d.subprocess, 'Popen') as popen:

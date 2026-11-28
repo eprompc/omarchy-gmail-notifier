@@ -58,10 +58,14 @@
   "Application": "Aplicación",
   "The saved application is unavailable. Choose another to change it.": "La aplicación guardada ya no está disponible. Elige otra para cambiarla.",
   "Choose an existing profile. If it is missing, open that profile in the browser and scan again.": "Selecciona un perfil existente. Si no aparece, abre el navegador con ese perfil y vuelve a detectar.",
-  "Ferdium opens the selected Gmail service. If it is missing, import a local export from Ferdium’s Help menu or enter the service ID.": "Ferdium abre el servicio de Gmail elegido. Si no aparece, importa una exportación local desde Ayuda de Ferdium o introduce el ID del servicio.",
   "Service ID": "Identificador del servicio",
   "Import Ferdium services": "Importar servicios de Ferdium",
   "Scan again": "Volver a detectar",
   "Test": "Probar",
-  "Save destination": "Guardar destino"
+  "Save destination": "Guardar destino",
+  "First copy debug information from Ferdium’s Help menu.": "Copia primero la información de depuración desde el menú Ayuda de Ferdium.",
+  "Ferdium included no Gmail services in the copied report.": "Ferdium no incluyó servicios de Gmail en el informe copiado.",
+  "Active Gmail": "Gmail activo",
+  "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.": "Si falta un servicio, selecciónalo en Ferdium y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».",
+  "Read copied services": "Leer servicios copiados"
 }

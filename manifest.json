@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "eprom.gmail-notifier",
   "name": "Gmail Notifier",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "author": "Eprom",
   "license": "GPL-3.0",
   "description": "Gmail unread alerts across monitors. Choose a profile in Chrome, Chromium, Firefox, Zen, Brave or Vivaldi, or a Gmail service in Ferdium, for each account.",

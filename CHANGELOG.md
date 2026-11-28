@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4 — candidate
+
+- Scan local Ferdium services in native and Flatpak profile directories, including changes in the active SQLite database.
+- Detect custom Gmail websites and use Ferdium’s copied service list when automatic discovery is unavailable. The plugin imports only Gmail service IDs and selects the active Gmail service when available.
+
 ## 0.3.3 — candidate
 
 - Choose where each account opens. Supported destinations include Chrome, Chromium, Firefox, Zen, Brave and Vivaldi profiles, Ferdium Gmail services and the default browser.
