@@ -14,21 +14,28 @@ Column {
   property var choices: []
   property var imported: []
   property var copiedServices: []
+  property var accounts: []
+  property bool manualServiceId: false
   signal ferdiumServicesCopied(var services)
   property string pasteMessage: ""
   readonly property var selected: choices.find(function(item) { return item.id === app })
   readonly property var detected: selected ? selected.profiles : []
-  readonly property var profiles: app === "ferdium" ? mergeServices(mergeServices(detected, imported), copiedServices) : detected
+  readonly property var profiles: app === "ferdium" ? FerdiumServices.choices(detected, imported, copiedServices, accounts) : detected
+  readonly property var selectedProfile: profiles.find(function(profile) { return profile.id === identifier })
+  readonly property var linkedAccounts: selectedProfile && Array.isArray(selectedProfile.linkedAccounts) ? selectedProfile.linkedAccounts : []
   readonly property string profileLabel: app === "ferdium" ? panel.tr("Servicio Gmail", "Gmail service") : panel.tr("Perfil del navegador", "Browser profile")
   readonly property bool valid: app === "default" || (!!selected &&
-    (app === "ferdium" ? /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/.test(identifier)
+    (app === "ferdium" ? FerdiumServices.validId(identifier)
       : profiles.some(function(profile) { return profile.id === identifier })))
   spacing: Style.space(8)
 
-  function mergeServices(detected, extra) {
-    return detected.concat(extra.filter(function(item) {
-      return !detected.some(function(known) { return known.id === item.id })
-    }))
+  function profileName(profile) {
+    if (app !== "ferdium") return profile.label
+    var name = profile.label ? "Gmail · " + profile.label : "Gmail"
+    if (profile.number) name += " #" + profile.number
+    if (profile.linkedAccounts.length === 1) name += " — " + profile.linkedAccounts[0]
+    if (profile.wasActive) name += " (" + panel.tr("activo al copiar", "active when copied") + ")"
+    return name
   }
   function receive(packet) {
     if (Array.isArray(packet.destinations)) choices = packet.destinations
@@ -48,9 +55,7 @@ Column {
     }
     pasteMessage = ""
     var active = report.services.filter(function(service) { return service.active })
-    ferdiumServicesCopied(report.services.map(function(service) {
-      return {id: service.id, label: "Gmail · " + service.id.slice(0, 8)}
-    }))
+    ferdiumServicesCopied(report.services)
     if (active.length === 1) identifier = active[0].id
     else if (report.services.length === 1) identifier = report.services[0].id
   }
@@ -117,6 +122,7 @@ Column {
     onActivated: function(index) {
       editor.app = editor.choices[index].id
       editor.identifier = ""
+      editor.manualServiceId = false
     }
   }
   Text {
@@ -128,9 +134,10 @@ Column {
     text: editor.panel.tr("La aplicación guardada ya no está disponible. Elige otra para cambiarla.", "The saved application is unavailable. Choose another to change it.")
   }
   Controls.ComboBox {
+    objectName: "destinationProfile"
     visible: editor.app !== "default" && editor.profiles.length > 0
     width: parent.width
-    model: editor.profiles.map(function(profile) { return profile.label })
+    model: editor.profiles.map(function(profile) { return editor.profileName(profile) })
     currentIndex: editor.profiles.findIndex(function(profile) { return profile.id === editor.identifier })
     Accessible.name: editor.profileLabel
     enabled: !editor.panel.isActionRunning
@@ -151,11 +158,27 @@ Column {
     width: parent.width
     spacing: Style.space(6)
     Text {
+      visible: editor.profiles.length > 0
       width: parent.width
       wrapMode: Text.WordWrap
       color: editor.panel.foreground
       textFormat: Text.PlainText
-      text: editor.panel.tr("Si falta un servicio, selecciónalo en Ferdium y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».", "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.")
+      text: editor.panel.tr("Aquí solo aparecen servicios de Gmail. Si ves varios con el mismo nombre, renómbralos en Ferdium y vuelve a detectar. Los números son solo del selector.", "Only Gmail services appear here. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.")
+    }
+    Text {
+      visible: editor.linkedAccounts.length > 0
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.panelAccent
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Vinculado en el plugin a: %1", "Linked in the plugin to: %1").replace("%1", editor.linkedAccounts.join(", "))
+    }
+    Text {
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Para identificar un Gmail desde Ferdium, selecciónalo allí y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».", "To identify a Gmail service in Ferdium, select it there and choose Help → Copy Debug Information. Return here and select Read copied services.")
     }
     Text {
       width: parent.width
@@ -173,6 +196,7 @@ Column {
     }
     Controls.TextField {
       id: serviceInput
+      visible: editor.manualServiceId
       width: parent.width
       text: editor.identifier
       placeholderText: editor.panel.tr("Identificador del servicio", "Service ID")
@@ -180,6 +204,14 @@ Column {
       selectByMouse: true
       enabled: !editor.panel.isActionRunning
       onTextEdited: editor.identifier = text.trim()
+    }
+    Ui.Button {
+      width: parent.width
+      text: editor.manualServiceId ? editor.panel.tr("Ocultar ID", "Hide ID") : editor.panel.tr("Introducir ID manualmente", "Enter ID manually")
+      bordered: true
+      focusable: true
+      enabled: !editor.panel.isActionRunning
+      onClicked: editor.manualServiceId = !editor.manualServiceId
     }
     Ui.Button {
       objectName: "readCopiedFerdiumServices"

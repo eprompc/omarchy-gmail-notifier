@@ -271,6 +271,7 @@ Panel {
       panel: root
       accountId: root.destinationAccountId
       copiedServices: root.copiedFerdiumServices
+      accounts: root.accounts
       onFerdiumServicesCopied: function(services) { root.copiedFerdiumServices = services }
     }
   }

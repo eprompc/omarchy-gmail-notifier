@@ -201,7 +201,7 @@ def gmail_services(rows):
     for service_id, name, recipe, custom_url in rows:
         if (is_gmail_service(recipe, custom_url) and isinstance(service_id, str)
                 and SERVICE_ID.fullmatch(service_id)):
-            services[service_id] = {'id': service_id, 'label': label_for(name, 'Gmail') + ' · ' + service_id[:8]}
+            services[service_id] = {'id': service_id, 'label': label_for(name, '')}
         if len(services) >= MAX_CHOICES:
             break
     return list(services.values())

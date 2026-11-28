@@ -110,8 +110,8 @@ class MailDestinations(unittest.TestCase):
         with patch.dict(os.environ, {'XDG_CONFIG_HOME': str(self.root), 'FERDIUM_APPDATA_DIR': str(folder)}), \
                 patch.object(d.Path, 'home', return_value=self.root):
             self.assertEqual(list(d.local_ferdium_services()), [
-                {'id': GMAIL_ID, 'label': 'Inbox A · 1d1d4ba7'},
-                {'id': OTHER_GMAIL_ID, 'label': 'Inbox B · 314f7a42'},
+                {'id': GMAIL_ID, 'label': 'Inbox A'},
+                {'id': OTHER_GMAIL_ID, 'label': 'Inbox B'},
             ])
         self.assertEqual(path.read_bytes(), before)
         self.assertEqual(list(folder.iterdir()), [path])
@@ -123,7 +123,7 @@ class MailDestinations(unittest.TestCase):
             {'serviceId': OTHER_RECIPE_ID, 'recipeId': 'slack'},
             {'serviceId': '../unexpected', 'recipeId': 'gmail'},
         ]}))
-        self.assertEqual(d.import_ferdium_services(path.as_uri()), [{'id': GMAIL_ID, 'label': 'Gmail · 1d1d4ba7'}])
+        self.assertEqual(d.import_ferdium_services(path.as_uri()), [{'id': GMAIL_ID, 'label': 'Gmail'}])
         for bad in ('https://example.invalid/export.ferdium-data', 'file://elsewhere/export.ferdium-data'):
             with self.assertRaisesRegex(d.DestinationError, 'invalid_export'):
                 d.import_ferdium_services(bad)

@@ -156,6 +156,7 @@ Item {
   property bool isActionRunning: false
   property string lastAction: ""
   property var savedServices: []
+  property var linkedAccounts: []
   function tr(es, en) { return en }
   function account(id) { return {email: "example@invalid.test"} }
   function runAction(args) { lastAction = JSON.stringify(args) }
@@ -166,6 +167,7 @@ Item {
     accountId: "test-account"
     panel: host
     copiedServices: host.savedServices
+    accounts: host.linkedAccounts
     onFerdiumServicesCopied: function(services) { host.savedServices = services }
   }
 }''' % json.dumps(ROOT.as_uri()))
@@ -217,11 +219,17 @@ Item {
     imported = view.engine().toScriptValue(editor.property('copiedServices')).toVariant()
     assert len(imported) == 2
     assert {row['id'] for row in imported} == {scheme_id, active}
-    assert all(set(row) == {'id', 'label'} for row in imported)
+    assert all(set(row) == {'id', 'active'} for row in imported)
     editor.setProperty('app', 'chromium')
     editor.setProperty('app', 'ferdium')
     profiles = view.engine().toScriptValue(editor.property('profiles')).toVariant()
     assert {row['id'] for row in profiles} == {scheme_id, active}
+    view.rootObject().setProperty('linkedAccounts', view.engine().toScriptValue([
+        {'email': 'work@example.invalid', 'open_destination': {'app': 'ferdium', 'id': scheme_id}},
+    ]))
+    profile_combo = editor.findChild(QObject, 'destinationProfile')
+    labels = view.engine().toScriptValue(profile_combo.property('model')).toVariant()
+    assert labels == ['Gmail · Personal — work@example.invalid', 'Gmail #1 (active when copied)']
     assert json.loads(view.rootObject().property('lastAction')) == ['set-destination', 'test-account', 'ferdium', scheme_id]
     app.clipboard().setText('unrelated clipboard text')
     copied.clicked.emit()

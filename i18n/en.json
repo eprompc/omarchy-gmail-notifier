@@ -64,10 +64,15 @@
   "Save destination": "Save destination",
   "First copy debug information from Ferdium’s Help menu.": "First copy debug information from Ferdium’s Help menu.",
   "Ferdium included no Gmail services in the copied report.": "Ferdium included no Gmail services in the copied report.",
-  "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.": "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.",
   "Read copied services": "Read copied services",
   "Open %1": "Open %1",
   "Link sent to Ferdium. On Linux, some versions open the window without switching services.": "Link sent to Ferdium. On Linux, some versions open the window without switching services.",
   "Automatic discovery uses the local database. If you use a Ferdium server, you can use the copied list. Ferdium 7.2.3 stable opens the window on Linux but ignores the service selection.": "Automatic discovery uses the local database. If you use a Ferdium server, you can use the copied list. Ferdium 7.2.3 stable opens the window on Linux but ignores the service selection.",
-  "View Ferdium compatibility on Linux": "View Ferdium compatibility on Linux"
+  "View Ferdium compatibility on Linux": "View Ferdium compatibility on Linux",
+  "active when copied": "active when copied",
+  "Only Gmail services appear here. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.": "Only Gmail services appear here. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.",
+  "Linked in the plugin to: %1": "Linked in the plugin to: %1",
+  "To identify a Gmail service in Ferdium, select it there and choose Help → Copy Debug Information. Return here and select Read copied services.": "To identify a Gmail service in Ferdium, select it there and choose Help → Copy Debug Information. Return here and select Read copied services.",
+  "Hide ID": "Hide ID",
+  "Enter ID manually": "Enter ID manually"
 }
