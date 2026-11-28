@@ -197,6 +197,30 @@ Item {
         assert json.loads(view.rootObject().property('lastAction')) == ['test-destination', app_id, identifier]
         save.clicked.emit()
         assert json.loads(view.rootObject().property('lastAction')) == ['set-destination', 'test-account', app_id, identifier]
+    copied = editor.findChild(QObject, 'readCopiedFerdiumServices')
+    active = '314f7a42-3f8f-4ef2-a7df-4353cde07b89'
+    app.clipboard().setText(json.dumps({'ferdium': {
+        'services': [
+            {'id': scheme_id, 'recipe': 'gmail', 'isActive': False},
+            {'id': active, 'recipe': 'gmail', 'isActive': True},
+            {'id': '63bbf817-cefb-44c5-80a1-8f2051db4ec6', 'recipe': 'slack', 'isActive': True},
+        ],
+        'settings': {'secret': 'synthetic-private-value'},
+    }}))
+    copied.clicked.emit()
+    QTest.qWait(10)
+    assert editor.property('identifier') == active
+    assert editor.property('pasteMessage') == ''
+    imported = editor.property('imported').toVariant()
+    assert len(imported) == 2
+    assert {row['id'] for row in imported} == {scheme_id, active}
+    assert all(set(row) == {'id', 'label'} for row in imported)
+    assert json.loads(view.rootObject().property('lastAction')) == ['set-destination', 'test-account', 'ferdium', scheme_id]
+    app.clipboard().setText('unrelated clipboard text')
+    copied.clicked.emit()
+    assert editor.property('pasteMessage')
+    assert editor.property('identifier') == active
+    app.clipboard().clear()
     assert not warnings, '\n'.join(warnings)
     view.close()
     print('Qt destination editor passed: scan, invalid selection, test, and save for browser and Ferdium.')

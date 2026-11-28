@@ -3,6 +3,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import qs.Commons
 import qs.Ui as Ui
+import "FerdiumServices.js" as FerdiumServices
 
 Column {
   id: editor
@@ -12,6 +13,7 @@ Column {
   property string identifier: ""
   property var choices: []
   property var imported: []
+  property string pasteMessage: ""
   readonly property var selected: choices.find(function(item) { return item.id === app })
   readonly property var profiles: app === "ferdium" ? mergeServices(selected ? selected.profiles : [], imported) : (selected ? selected.profiles : [])
   readonly property string profileLabel: app === "ferdium" ? panel.tr("Servicio Gmail", "Gmail service") : panel.tr("Perfil del navegador", "Browser profile")
@@ -29,6 +31,27 @@ Column {
     if (Array.isArray(packet.destinations)) choices = packet.destinations
     if (Array.isArray(packet.ferdium_services)) imported = packet.ferdium_services
   }
+  function readCopiedServices() {
+    reportInput.paste()
+    var report = FerdiumServices.fromDebugInfo(reportInput.text)
+    reportInput.clear()
+    if (!report.valid) {
+      pasteMessage = panel.tr("Copia primero la información de depuración desde el menú Ayuda de Ferdium.", "First copy debug information from Ferdium’s Help menu.")
+      return
+    }
+    if (report.services.length === 0) {
+      pasteMessage = panel.tr("Ferdium no incluyó servicios de Gmail en el informe copiado.", "Ferdium included no Gmail services in the copied report.")
+      return
+    }
+    pasteMessage = ""
+    var active = report.services.filter(function(service) { return service.active })
+    imported = mergeServices(imported, report.services.map(function(service) {
+      var label = service.active ? panel.tr("Gmail activo", "Active Gmail") : "Gmail"
+      return {id: service.id, label: label + " · " + service.id.slice(0, 8)}
+    }))
+    if (active.length === 1) identifier = active[0].id
+    else if (report.services.length === 1) identifier = report.services[0].id
+  }
   Component.onCompleted: {
     var account = panel.account(accountId)
     if (account && account.open_destination && typeof account.open_destination.app === "string") {
@@ -43,6 +66,11 @@ Column {
     title: editor.panel.tr("Elige la exportación de Ferdium", "Choose a Ferdium export")
     nameFilters: ["Ferdium (*.ferdium-data *.json)"]
     onAccepted: editor.panel.runAction(["import-ferdium", String(selectedFile)])
+  }
+  TextEdit {
+    id: reportInput
+    visible: false
+    textFormat: TextEdit.PlainText
   }
 
   Ui.Button {
@@ -125,7 +153,7 @@ Column {
       wrapMode: Text.WordWrap
       color: editor.panel.foreground
       textFormat: Text.PlainText
-      text: editor.panel.tr("Ferdium abre el servicio de Gmail elegido. Si no aparece, importa una exportación local desde Ayuda de Ferdium o introduce el ID del servicio.", "Ferdium opens the selected Gmail service. If it is missing, import a local export from Ferdium’s Help menu or enter the service ID.")
+      text: editor.panel.tr("Si falta un servicio, selecciónalo en Ferdium y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».", "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.")
     }
     Controls.TextField {
       id: serviceInput
@@ -136,6 +164,23 @@ Column {
       selectByMouse: true
       enabled: !editor.panel.isActionRunning
       onTextEdited: editor.identifier = text.trim()
+    }
+    Ui.Button {
+      objectName: "readCopiedFerdiumServices"
+      width: parent.width
+      text: editor.panel.tr("Leer servicios copiados", "Read copied services")
+      bordered: true
+      focusable: true
+      enabled: !editor.panel.isActionRunning
+      onClicked: editor.readCopiedServices()
+    }
+    Text {
+      visible: editor.pasteMessage.length > 0
+      width: parent.width
+      text: editor.pasteMessage
+      textFormat: Text.PlainText
+      wrapMode: Text.WordWrap
+      color: editor.panel.themeRed
     }
     Ui.Button {
       width: parent.width
