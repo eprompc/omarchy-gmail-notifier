@@ -188,7 +188,7 @@ class Service:
             if client in self.clients:
                 reply = {'type': 'result', 'request_id': request_id,
                          'ok': result.get('ok', False), 'error': result.get('error', '')}
-                for key in ('destinations', 'ferdium_services', 'destination_error'):
+                for key in ('destinations', 'ferdium_services', 'destination_error', 'destination_status'):
                     if key in result:
                         reply[key] = result[key]
                 self.send(client, reply)

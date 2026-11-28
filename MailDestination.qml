@@ -13,19 +13,31 @@ Column {
   property string identifier: ""
   property var choices: []
   property var imported: []
+  property var copiedServices: []
+  property var accounts: []
+  property bool manualServiceId: false
+  signal ferdiumServicesCopied(var services)
   property string pasteMessage: ""
   readonly property var selected: choices.find(function(item) { return item.id === app })
-  readonly property var profiles: app === "ferdium" ? mergeServices(selected ? selected.profiles : [], imported) : (selected ? selected.profiles : [])
+  readonly property var detected: selected ? selected.profiles : []
+  readonly property var profiles: app === "ferdium" ? FerdiumServices.choices(detected, imported, copiedServices, accounts) : detected
+  readonly property var selectedProfile: profiles.find(function(profile) { return profile.id === identifier })
+  readonly property var linkedAccounts: selectedProfile && Array.isArray(selectedProfile.linkedAccounts) ? selectedProfile.linkedAccounts : []
   readonly property string profileLabel: app === "ferdium" ? panel.tr("Servicio Gmail", "Gmail service") : panel.tr("Perfil del navegador", "Browser profile")
   readonly property bool valid: app === "default" || (!!selected &&
-    (app === "ferdium" ? /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/.test(identifier)
+    (app === "ferdium" ? FerdiumServices.validId(identifier)
       : profiles.some(function(profile) { return profile.id === identifier })))
   spacing: Style.space(8)
 
-  function mergeServices(detected, extra) {
-    return detected.concat(extra.filter(function(item) {
-      return !detected.some(function(known) { return known.id === item.id })
-    }))
+  function profileName(profile) {
+    if (app !== "ferdium") return profile.label
+    var name = profile.isGmail
+      ? (profile.label ? "Gmail · " + profile.label : "Gmail")
+      : panel.tr("Destino guardado", "Saved destination")
+    if (profile.number) name += " #" + profile.number
+    if (profile.linkedAccounts.length === 1) name += " — " + profile.linkedAccounts[0]
+    if (profile.wasActive) name += " (" + panel.tr("activo al copiar", "active when copied") + ")"
+    return name
   }
   function receive(packet) {
     if (Array.isArray(packet.destinations)) choices = packet.destinations
@@ -45,10 +57,7 @@ Column {
     }
     pasteMessage = ""
     var active = report.services.filter(function(service) { return service.active })
-    imported = mergeServices(imported, report.services.map(function(service) {
-      var label = service.active ? panel.tr("Gmail activo", "Active Gmail") : "Gmail"
-      return {id: service.id, label: label + " · " + service.id.slice(0, 8)}
-    }))
+    ferdiumServicesCopied(report.services)
     if (active.length === 1) identifier = active[0].id
     else if (report.services.length === 1) identifier = report.services[0].id
   }
@@ -115,6 +124,7 @@ Column {
     onActivated: function(index) {
       editor.app = editor.choices[index].id
       editor.identifier = ""
+      editor.manualServiceId = false
     }
   }
   Text {
@@ -126,9 +136,10 @@ Column {
     text: editor.panel.tr("La aplicación guardada ya no está disponible. Elige otra para cambiarla.", "The saved application is unavailable. Choose another to change it.")
   }
   Controls.ComboBox {
+    objectName: "destinationProfile"
     visible: editor.app !== "default" && editor.profiles.length > 0
     width: parent.width
-    model: editor.profiles.map(function(profile) { return profile.label })
+    model: editor.profiles.map(function(profile) { return editor.profileName(profile) })
     currentIndex: editor.profiles.findIndex(function(profile) { return profile.id === editor.identifier })
     Accessible.name: editor.profileLabel
     enabled: !editor.panel.isActionRunning
@@ -149,14 +160,53 @@ Column {
     width: parent.width
     spacing: Style.space(6)
     Text {
+      visible: editor.profiles.length > 0
       width: parent.width
       wrapMode: Text.WordWrap
       color: editor.panel.foreground
       textFormat: Text.PlainText
-      text: editor.panel.tr("Si falta un servicio, selecciónalo en Ferdium y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».", "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.")
+      text: editor.panel.tr("Solo se detectan servicios de Gmail. Si varios tienen el mismo nombre, renómbralos en Ferdium y vuelve a detectar. Los números son solo del selector.", "Only Gmail services are detected. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.")
+    }
+    Text {
+      visible: !!editor.selectedProfile && editor.selectedProfile.isGmail === false
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Este destino está guardado, pero no se ha identificado como Gmail. Confirma el servicio en Ferdium antes de usarlo.", "This destination is saved, but has not been identified as Gmail. Check the service in Ferdium before using it.")
+    }
+    Text {
+      visible: editor.linkedAccounts.length > 0
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.panelAccent
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Vinculado en el plugin a: %1", "Linked in the plugin to: %1").replace("%1", editor.linkedAccounts.join(", "))
+    }
+    Text {
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Para identificar un Gmail desde Ferdium, selecciónalo allí y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».", "To identify a Gmail service in Ferdium, select it there and choose Help → Copy Debug Information. Return here and select Read copied services.")
+    }
+    Text {
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("La detección automática usa la base local. Si utilizas un servidor de Ferdium, puedes usar la lista copiada. La versión estable 7.2.3 de Ferdium abre la ventana en Linux, pero ignora la selección del servicio.", "Automatic discovery uses the local database. If you use a Ferdium server, you can use the copied list. Ferdium 7.2.3 stable opens the window on Linux but ignores the service selection.")
+    }
+    Ui.Button {
+      width: parent.width
+      text: editor.panel.tr("Ver compatibilidad de Ferdium en Linux", "View Ferdium compatibility on Linux")
+      bordered: true
+      focusable: true
+      onClicked: Qt.openUrlExternally("https://github.com/ferdium/ferdium-app/pull/2595")
     }
     Controls.TextField {
       id: serviceInput
+      visible: editor.manualServiceId
       width: parent.width
       text: editor.identifier
       placeholderText: editor.panel.tr("Identificador del servicio", "Service ID")
@@ -164,6 +214,14 @@ Column {
       selectByMouse: true
       enabled: !editor.panel.isActionRunning
       onTextEdited: editor.identifier = text.trim()
+    }
+    Ui.Button {
+      width: parent.width
+      text: editor.manualServiceId ? editor.panel.tr("Ocultar ID", "Hide ID") : editor.panel.tr("Introducir ID manualmente", "Enter ID manually")
+      bordered: true
+      focusable: true
+      enabled: !editor.panel.isActionRunning
+      onClicked: editor.manualServiceId = !editor.manualServiceId
     }
     Ui.Button {
       objectName: "readCopiedFerdiumServices"

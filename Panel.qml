@@ -18,6 +18,8 @@ Panel {
   property string selectedAccountId: ""
   property bool settingsMode: false
   property string destinationAccountId: ""
+  property bool ferdiumLaunchRequested: false
+  property var copiedFerdiumServices: []
   onSettingsModeChanged: if (!settingsMode) destinationAccountId = ""
   property string lastError: ""
   property bool oauthReady: false
@@ -87,13 +89,20 @@ Panel {
   }
   function runAction(args) {
     if (!hostWidget || typeof hostWidget.runAction !== "function") return
+    ferdiumLaunchRequested = false
     hostWidget.runAction(args)
+  }
+  function openDestinationLabel(account) {
+    var app = Model.destinationAppName(account)
+    return app ? tr("Abrir %1", "Open %1").replace("%1", app) : tr("Abrir Gmail", "Open Gmail")
   }
   function closeDestinationEditor() {
     destinationAccountId = ""
     contentScroll.contentY = 0
   }
   function destinationResult(command, packet) {
+    if (packet.ok === true && packet.destination_status === "ferdium_requested")
+      ferdiumLaunchRequested = true
     if (!destinationAccountId || !bodyLoader.item) return
     if (command === "set-destination" && packet.ok === true) closeDestinationEditor()
     else if (typeof bodyLoader.item.receive === "function") bodyLoader.item.receive(packet)
@@ -192,6 +201,14 @@ Panel {
             color: root.themeRed
             wrapMode: Text.WordWrap
           }
+          Text {
+            visible: root.ferdiumLaunchRequested && !root.helpMode
+            width: parent.width
+            text: root.tr("Enlace enviado a Ferdium. En Linux, algunas versiones abren la ventana sin cambiar de servicio.", "Link sent to Ferdium. On Linux, some versions open the window without switching services.")
+            textFormat: Text.PlainText
+            color: root.panelAccent
+            wrapMode: Text.WordWrap
+          }
 
           Column {
             visible: root.settingsMode && !root.oauthReady && !root.helpMode
@@ -253,6 +270,9 @@ Panel {
       width: parent.width
       panel: root
       accountId: root.destinationAccountId
+      copiedServices: root.copiedFerdiumServices
+      accounts: root.accounts
+      onFerdiumServicesCopied: function(services) { root.copiedFerdiumServices = services }
     }
   }
 
@@ -540,9 +560,7 @@ Panel {
             }
             Ui.Button {
               width: (parent.width - parent.spacing) / 2
-              text: modelData.open_destination && modelData.open_destination.app === "ferdium"
-                ? root.tr("Abrir servicio de Gmail", "Open Gmail service")
-                : root.tr("Abrir Gmail", "Open Gmail")
+              text: root.openDestinationLabel(modelData)
               bordered: true
               focusable: true
               enabled: !root.isActionRunning
@@ -777,9 +795,7 @@ Panel {
 
       Ui.Button {
         visible: !!parent.selected
-        text: parent.selected && parent.selected.open_destination && parent.selected.open_destination.app === "ferdium"
-          ? root.tr("Abrir servicio de Gmail", "Open Gmail service")
-          : root.tr("Abrir Gmail", "Open Gmail")
+        text: root.openDestinationLabel(parent.selected)
         bordered: true
         focusable: true
         enabled: !root.isActionRunning

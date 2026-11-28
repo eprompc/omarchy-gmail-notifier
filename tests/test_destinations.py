@@ -110,8 +110,8 @@ class MailDestinations(unittest.TestCase):
         with patch.dict(os.environ, {'XDG_CONFIG_HOME': str(self.root), 'FERDIUM_APPDATA_DIR': str(folder)}), \
                 patch.object(d.Path, 'home', return_value=self.root):
             self.assertEqual(list(d.local_ferdium_services()), [
-                {'id': GMAIL_ID, 'label': 'Inbox A · 1d1d4ba7'},
-                {'id': OTHER_GMAIL_ID, 'label': 'Inbox B · 314f7a42'},
+                {'id': GMAIL_ID, 'label': 'Inbox A'},
+                {'id': OTHER_GMAIL_ID, 'label': 'Inbox B'},
             ])
         self.assertEqual(path.read_bytes(), before)
         self.assertEqual(list(folder.iterdir()), [path])
@@ -123,7 +123,7 @@ class MailDestinations(unittest.TestCase):
             {'serviceId': OTHER_RECIPE_ID, 'recipeId': 'slack'},
             {'serviceId': '../unexpected', 'recipeId': 'gmail'},
         ]}))
-        self.assertEqual(d.import_ferdium_services(path.as_uri()), [{'id': GMAIL_ID, 'label': 'Gmail · 1d1d4ba7'}])
+        self.assertEqual(d.import_ferdium_services(path.as_uri()), [{'id': GMAIL_ID, 'label': 'Gmail'}])
         for bad in ('https://example.invalid/export.ferdium-data', 'file://elsewhere/export.ferdium-data'):
             with self.assertRaisesRegex(d.DestinationError, 'invalid_export'):
                 d.import_ferdium_services(bad)
@@ -183,6 +183,22 @@ class MailDestinations(unittest.TestCase):
 class Preferences(unittest.TestCase):
     def setUp(self):
         test_upgrade.UpgradeTests.setUp(self)
+
+    def test_ferdium_launch_reports_request_without_claiming_service_opened(self):
+        service = Service(h)
+        client = FakeClient()
+        service.clients = {client: True}
+        account_id = h.load_config()['accounts'][0]['id']
+        with patch.object(d, 'validate'), patch.object(d, 'launch') as launch:
+            h.destination_action('set-destination', [account_id, 'ferdium', GMAIL_ID])
+            for request_id, args in enumerate((
+                ['open-inbox', account_id],
+                ['test-destination', 'ferdium', GMAIL_ID],
+            ), 1):
+                service.request({'request_id': request_id, 'args': args}, client)
+                self.assertEqual(client.messages[-1]['destination_status'], 'ferdium_requested')
+                self.assertEqual(client.messages[-1]['request_id'], request_id)
+                launch.assert_called_with('ferdium', GMAIL_ID)
 
     def test_routes_two_existing_accounts_and_keeps_original_authorization(self):
         first, second = [account['id'] for account in h.load_config()['accounts']]

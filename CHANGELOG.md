@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5 — candidate
+
+- Name the selected app on each account’s launch button.
+- Keep copied Ferdium service IDs available while editing multiple accounts in the same panel.
+- Label Gmail services with their Ferdium names and existing account associations. Mark the service that was active when copied, and show raw IDs only in the manual field.
+- Show when a link was sent to Ferdium and document the stable Linux release’s service activation limitation.
+
 ## 0.3.4 — candidate
 
 - Scan local Ferdium services in native and Flatpak profile directories, including changes in the active SQLite database.
