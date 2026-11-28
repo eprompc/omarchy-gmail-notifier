@@ -839,7 +839,7 @@ def destination_action(command, args):
         return {'ferdium_services': destinations.import_ferdium_services(args[0])}
     if command == 'test-destination' and len(args) == 2:
         destinations.launch(*args)
-        return {}
+        return {'destination_status': 'ferdium_requested'} if args[0] == 'ferdium' else {}
     if command == 'set-destination' and len(args) == 3:
         account_id, app, identifier = args
         destinations.validate(app, identifier)
@@ -860,7 +860,7 @@ def destination_action(command, args):
         if not isinstance(saved, dict) or not all(isinstance(saved.get(k), str) for k in ('app', 'id')):
             raise destinations.DestinationError('destination_missing')
         destinations.launch(saved['app'], saved['id'])
-        return {}
+        return {'destination_status': 'ferdium_requested'} if saved['app'] == 'ferdium' else {}
     raise destinations.DestinationError('launch_failed')
 
 

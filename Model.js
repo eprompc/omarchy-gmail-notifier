@@ -20,6 +20,21 @@ function accountById(accounts, id) {
   return null
 }
 
+function destinationAppName(account) {
+  var app = account && account.open_destination && account.open_destination.app
+  if (typeof app !== "string") return ""
+  switch (app.replace(/-flatpak$/, "")) {
+  case "chrome": return "Chrome"
+  case "chromium": return "Chromium"
+  case "firefox": return "Firefox"
+  case "zen": return "Zen"
+  case "brave": return "Brave"
+  case "vivaldi": return "Vivaldi"
+  case "ferdium": return "Ferdium"
+  default: return ""
+  }
+}
+
 function messageCount(account) {
   if (!account) return 0
   if (Number.isFinite(Number(account.unread_count))) return Number(account.unread_count)

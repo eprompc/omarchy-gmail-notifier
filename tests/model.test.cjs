@@ -21,6 +21,13 @@ test('acknowledged events remain silent even after widget recreation', () => {
 test('paused accounts and empty inboxes are hidden', () => {
   assert.equal(model.visibleAccounts([{enabled: false, unread_count: 5}, {unread_count: 0}]).length, 0);
 });
+test('the launch label names the saved app without exposing the profile or mailbox', () => {
+  assert.equal(model.destinationAppName({open_destination: {app: 'ferdium', id: 'secret-local-id'}}), 'Ferdium');
+  assert.equal(model.destinationAppName({open_destination: {app: 'chrome-flatpak'}}), 'Chrome');
+  assert.equal(model.destinationAppName({open_destination: {app: 'zen'}}), 'Zen');
+  assert.equal(model.destinationAppName({open_destination: {app: 'constructor'}}), '');
+  assert.equal(model.destinationAppName({}), '');
+});
 test('network-derived tooltip values are escaped before AutoText sinks', () => {
   assert.equal(model.escapeMarkup('<img src="https://example.invalid/tracker"> & \'x\''), '&lt;img src=&quot;https://example.invalid/tracker&quot;&gt; &amp; &#39;x&#39;');
 });

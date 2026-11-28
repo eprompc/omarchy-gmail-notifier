@@ -184,6 +184,22 @@ class Preferences(unittest.TestCase):
     def setUp(self):
         test_upgrade.UpgradeTests.setUp(self)
 
+    def test_ferdium_launch_reports_request_without_claiming_service_opened(self):
+        service = Service(h)
+        client = FakeClient()
+        service.clients = {client: True}
+        account_id = h.load_config()['accounts'][0]['id']
+        with patch.object(d, 'validate'), patch.object(d, 'launch') as launch:
+            h.destination_action('set-destination', [account_id, 'ferdium', GMAIL_ID])
+            for request_id, args in enumerate((
+                ['open-inbox', account_id],
+                ['test-destination', 'ferdium', GMAIL_ID],
+            ), 1):
+                service.request({'request_id': request_id, 'args': args}, client)
+                self.assertEqual(client.messages[-1]['destination_status'], 'ferdium_requested')
+                self.assertEqual(client.messages[-1]['request_id'], request_id)
+                launch.assert_called_with('ferdium', GMAIL_ID)
+
     def test_routes_two_existing_accounts_and_keeps_original_authorization(self):
         first, second = [account['id'] for account in h.load_config()['accounts']]
         original = h.load_config()

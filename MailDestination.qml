@@ -13,9 +13,12 @@ Column {
   property string identifier: ""
   property var choices: []
   property var imported: []
+  property var copiedServices: []
+  signal ferdiumServicesCopied(var services)
   property string pasteMessage: ""
   readonly property var selected: choices.find(function(item) { return item.id === app })
-  readonly property var profiles: app === "ferdium" ? mergeServices(selected ? selected.profiles : [], imported) : (selected ? selected.profiles : [])
+  readonly property var detected: selected ? selected.profiles : []
+  readonly property var profiles: app === "ferdium" ? mergeServices(mergeServices(detected, imported), copiedServices) : detected
   readonly property string profileLabel: app === "ferdium" ? panel.tr("Servicio Gmail", "Gmail service") : panel.tr("Perfil del navegador", "Browser profile")
   readonly property bool valid: app === "default" || (!!selected &&
     (app === "ferdium" ? /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/.test(identifier)
@@ -45,9 +48,8 @@ Column {
     }
     pasteMessage = ""
     var active = report.services.filter(function(service) { return service.active })
-    imported = mergeServices(imported, report.services.map(function(service) {
-      var label = service.active ? panel.tr("Gmail activo", "Active Gmail") : "Gmail"
-      return {id: service.id, label: label + " · " + service.id.slice(0, 8)}
+    ferdiumServicesCopied(report.services.map(function(service) {
+      return {id: service.id, label: "Gmail · " + service.id.slice(0, 8)}
     }))
     if (active.length === 1) identifier = active[0].id
     else if (report.services.length === 1) identifier = report.services[0].id
@@ -154,6 +156,20 @@ Column {
       color: editor.panel.foreground
       textFormat: Text.PlainText
       text: editor.panel.tr("Si falta un servicio, selecciónalo en Ferdium y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».", "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.")
+    }
+    Text {
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("La detección automática usa la base local. Si utilizas un servidor de Ferdium, puedes usar la lista copiada. La versión estable 7.2.3 de Ferdium abre la ventana en Linux, pero ignora la selección del servicio.", "Automatic discovery uses the local database. If you use a Ferdium server, you can use the copied list. Ferdium 7.2.3 stable opens the window on Linux but ignores the service selection.")
+    }
+    Ui.Button {
+      width: parent.width
+      text: editor.panel.tr("Ver compatibilidad de Ferdium en Linux", "View Ferdium compatibility on Linux")
+      bordered: true
+      focusable: true
+      onClicked: Qt.openUrlExternally("https://github.com/ferdium/ferdium-app/pull/2595")
     }
     Controls.TextField {
       id: serviceInput

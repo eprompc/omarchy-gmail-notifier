@@ -46,7 +46,6 @@
   "The account is no longer available.": "La cuenta ya no está disponible.",
   "Could not open the destination. Check the application and try again.": "No se pudo abrir el destino. Comprueba la aplicación y vuelve a probar.",
   "Open mail with…": "Abrir correo con…",
-  "Open Gmail service": "Abrir servicio de Gmail",
   "Open Gmail": "Abrir Gmail",
   "Gmail service": "Servicio Gmail",
   "Browser profile": "Perfil del navegador",
@@ -65,7 +64,10 @@
   "Save destination": "Guardar destino",
   "First copy debug information from Ferdium’s Help menu.": "Copia primero la información de depuración desde el menú Ayuda de Ferdium.",
   "Ferdium included no Gmail services in the copied report.": "Ferdium no incluyó servicios de Gmail en el informe copiado.",
-  "Active Gmail": "Gmail activo",
   "If a service is missing, select it in Ferdium and choose Help → Copy Debug Information. Return here and select Read copied services.": "Si falta un servicio, selecciónalo en Ferdium y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».",
-  "Read copied services": "Leer servicios copiados"
+  "Read copied services": "Leer servicios copiados",
+  "Open %1": "Abrir %1",
+  "Link sent to Ferdium. On Linux, some versions open the window without switching services.": "Enlace enviado a Ferdium. En Linux, algunas versiones abren la ventana sin cambiar de servicio.",
+  "Automatic discovery uses the local database. If you use a Ferdium server, you can use the copied list. Ferdium 7.2.3 stable opens the window on Linux but ignores the service selection.": "La detección automática usa la base local. Si utilizas un servidor de Ferdium, puedes usar la lista copiada. La versión estable 7.2.3 de Ferdium abre la ventana en Linux, pero ignora la selección del servicio.",
+  "View Ferdium compatibility on Linux": "Ver compatibilidad de Ferdium en Linux"
 }

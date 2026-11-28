@@ -191,7 +191,7 @@ BarWidget {
         if (packet.code !== "busy" && completed[0] === "update" && opened && !settingsMode)
           pendingDetailsId = selectedAccountId
         injectPanel()
-        if (["list-destinations", "import-ferdium", "set-destination"].indexOf(completed[0]) >= 0 && panelLoader.item)
+        if (["list-destinations", "import-ferdium", "set-destination", "test-destination", "open-inbox"].indexOf(completed[0]) >= 0 && panelLoader.item)
           panelLoader.item.destinationResult(completed[0], packet)
         Qt.callLater(startNextAction)
       }
