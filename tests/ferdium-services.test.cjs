@@ -23,9 +23,9 @@ test('recognizable names survive merges and previously configured IDs show linke
     ],
   );
   assert.deepEqual(normalize(choices), [
-    {id: personal, label: 'Personal', wasActive: true, linkedAccounts: []},
-    {id: work, label: 'Work', wasActive: false, linkedAccounts: ['work@example.invalid']},
-    {id: savedOnly, label: '', wasActive: false, linkedAccounts: ['saved@example.invalid'], number: 1},
+    {id: personal, label: 'Personal', isGmail: true, wasActive: true, linkedAccounts: []},
+    {id: work, label: 'Work', isGmail: true, wasActive: false, linkedAccounts: ['work@example.invalid']},
+    {id: savedOnly, label: '', isGmail: false, wasActive: false, linkedAccounts: ['saved@example.invalid'], number: 1},
   ]);
 });
 

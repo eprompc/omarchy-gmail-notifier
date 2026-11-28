@@ -17,7 +17,7 @@ function choices(detected, imported, copied, accounts) {
     if (!item || !validId(item.id)) continue
     var known = services.get(item.id)
     if (!known) {
-      known = {id: item.id, label: "", wasActive: false, linkedAccounts: []}
+      known = {id: item.id, label: "", isGmail: true, wasActive: false, linkedAccounts: []}
       services.set(item.id, known)
     }
     if (!known.label) known.label = meaningfulName(item.label)
@@ -28,7 +28,7 @@ function choices(detected, imported, copied, accounts) {
     if (!saved || saved.app !== "ferdium" || !validId(saved.id)) continue
     var service = services.get(saved.id)
     if (!service) {
-      service = {id: saved.id, label: "", wasActive: false, linkedAccounts: []}
+      service = {id: saved.id, label: "", isGmail: false, wasActive: false, linkedAccounts: []}
       services.set(saved.id, service)
     }
     service.linkedAccounts.push(account.email)
@@ -37,12 +37,12 @@ function choices(detected, imported, copied, accounts) {
   var results = Array.from(services.values())
   var counts = new Map()
   for (var row of results) {
-    var key = row.label.toLowerCase()
+    var key = row.isGmail ? row.label.toLowerCase() : null
     counts.set(key, (counts.get(key) || 0) + 1)
   }
   var numbered = new Map()
   for (var option of results) {
-    var group = option.label.toLowerCase()
+    var group = option.isGmail ? option.label.toLowerCase() : null
     if (!group || counts.get(group) > 1) {
       var number = (numbered.get(group) || 0) + 1
       numbered.set(group, number)

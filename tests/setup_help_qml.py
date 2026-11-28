@@ -226,10 +226,17 @@ Item {
     assert {row['id'] for row in profiles} == {scheme_id, active}
     view.rootObject().setProperty('linkedAccounts', view.engine().toScriptValue([
         {'email': 'work@example.invalid', 'open_destination': {'app': 'ferdium', 'id': scheme_id}},
+        {'email': 'home@example.invalid', 'open_destination': {
+            'app': 'ferdium', 'id': 'ad7e2497-08c5-43a8-b2a2-f58504228541',
+        }},
     ]))
     profile_combo = editor.findChild(QObject, 'destinationProfile')
     labels = view.engine().toScriptValue(profile_combo.property('model')).toVariant()
-    assert labels == ['Gmail · Personal — work@example.invalid', 'Gmail #1 (active when copied)']
+    assert labels == [
+        'Gmail · Personal — work@example.invalid',
+        'Gmail #1 (active when copied)',
+        'Saved destination #1 — home@example.invalid',
+    ]
     assert json.loads(view.rootObject().property('lastAction')) == ['set-destination', 'test-account', 'ferdium', scheme_id]
     app.clipboard().setText('unrelated clipboard text')
     copied.clicked.emit()

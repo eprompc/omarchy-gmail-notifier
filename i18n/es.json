@@ -70,9 +70,11 @@
   "Automatic discovery uses the local database. If you use a Ferdium server, you can use the copied list. Ferdium 7.2.3 stable opens the window on Linux but ignores the service selection.": "La detección automática usa la base local. Si utilizas un servidor de Ferdium, puedes usar la lista copiada. La versión estable 7.2.3 de Ferdium abre la ventana en Linux, pero ignora la selección del servicio.",
   "View Ferdium compatibility on Linux": "Ver compatibilidad de Ferdium en Linux",
   "active when copied": "activo al copiar",
-  "Only Gmail services appear here. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.": "Aquí solo aparecen servicios de Gmail. Si ves varios con el mismo nombre, renómbralos en Ferdium y vuelve a detectar. Los números son solo del selector.",
   "Linked in the plugin to: %1": "Vinculado en el plugin a: %1",
   "To identify a Gmail service in Ferdium, select it there and choose Help → Copy Debug Information. Return here and select Read copied services.": "Para identificar un Gmail desde Ferdium, selecciónalo allí y ve a Ayuda → Copiar información de depuración. Vuelve aquí y pulsa «Leer servicios copiados».",
   "Hide ID": "Ocultar ID",
-  "Enter ID manually": "Introducir ID manualmente"
+  "Enter ID manually": "Introducir ID manualmente",
+  "Saved destination": "Destino guardado",
+  "Only Gmail services are detected. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.": "Solo se detectan servicios de Gmail. Si varios tienen el mismo nombre, renómbralos en Ferdium y vuelve a detectar. Los números son solo del selector.",
+  "This destination is saved, but has not been identified as Gmail. Check the service in Ferdium before using it.": "Este destino está guardado, pero no se ha identificado como Gmail. Confirma el servicio en Ferdium antes de usarlo."
 }

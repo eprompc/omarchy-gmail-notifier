@@ -31,7 +31,9 @@ Column {
 
   function profileName(profile) {
     if (app !== "ferdium") return profile.label
-    var name = profile.label ? "Gmail · " + profile.label : "Gmail"
+    var name = profile.isGmail
+      ? (profile.label ? "Gmail · " + profile.label : "Gmail")
+      : panel.tr("Destino guardado", "Saved destination")
     if (profile.number) name += " #" + profile.number
     if (profile.linkedAccounts.length === 1) name += " — " + profile.linkedAccounts[0]
     if (profile.wasActive) name += " (" + panel.tr("activo al copiar", "active when copied") + ")"
@@ -163,7 +165,15 @@ Column {
       wrapMode: Text.WordWrap
       color: editor.panel.foreground
       textFormat: Text.PlainText
-      text: editor.panel.tr("Aquí solo aparecen servicios de Gmail. Si ves varios con el mismo nombre, renómbralos en Ferdium y vuelve a detectar. Los números son solo del selector.", "Only Gmail services appear here. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.")
+      text: editor.panel.tr("Solo se detectan servicios de Gmail. Si varios tienen el mismo nombre, renómbralos en Ferdium y vuelve a detectar. Los números son solo del selector.", "Only Gmail services are detected. If several share a name, rename them in Ferdium and scan again. Numbers only distinguish entries in this list.")
+    }
+    Text {
+      visible: !!editor.selectedProfile && editor.selectedProfile.isGmail === false
+      width: parent.width
+      wrapMode: Text.WordWrap
+      color: editor.panel.foreground
+      textFormat: Text.PlainText
+      text: editor.panel.tr("Este destino está guardado, pero no se ha identificado como Gmail. Confirma el servicio en Ferdium antes de usarlo.", "This destination is saved, but has not been identified as Gmail. Check the service in Ferdium before using it.")
     }
     Text {
       visible: editor.linkedAccounts.length > 0
