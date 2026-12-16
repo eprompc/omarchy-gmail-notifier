@@ -26,6 +26,19 @@ MAX_LINE = 8192
 MAX_STATE = 16 * 1024 * 1024
 
 
+def file_stamp(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, stat.st_mode
+
+
+def encode_packet(packet):
+    return (json.dumps(packet, ensure_ascii=False, separators=(',', ':')) + '\n').encode(
+        'utf-8', 'backslashreplace')
+
+
 def socket_path(helper):
     runtime = os.environ.get('XDG_RUNTIME_DIR')
     base = Path(runtime) / 'omarchy-gmail-notifier' if runtime else helper.APP_DIR / 'runtime'
@@ -91,6 +104,7 @@ class Service:
         self.revision = 0
         self.language = 'en'
         self.last_state = None
+        self.state_packet = b''
         self.last_activity = time.monotonic()
         self.stop = threading.Event()
         self.network_busy = False
@@ -99,11 +113,15 @@ class Service:
         self.cancel_network = threading.Event()
         self.last_poll = None
         self.retry_poll_at = 0
-        self.config_mtime = None
+        self.watched_files = None
+        self.poll_config_stamp = None
+        self.poll_settings = None
 
     def send(self, client, packet):
+        self.send_encoded(client, encode_packet(packet))
+
+    def send_encoded(self, client, data):
         try:
-            data = (json.dumps(packet, ensure_ascii=False) + '\n').encode('utf-8', 'backslashreplace')
             peer = self.clients.get(client)
             if isinstance(peer, Peer):
                 if not peer.send(data):
@@ -113,7 +131,7 @@ class Service:
         except OSError:
             self.clients.pop(client, None)
 
-    def publish(self, force=False):
+    def publish(self, new_client=None):
         with self.lock:
             try:
                 state = self.h.snapshot_result(self.h.load_config(), self.h.load_runtime_snapshot())
@@ -122,14 +140,16 @@ class Service:
                          else 'Could not read local Gmail state.'}
             state.update(network_busy=self.network_busy, network_operation=self.network_operation,
                          network_error=self.network_error)
-            encoded = json.dumps(state, sort_keys=True)
-            if encoded == self.last_state and not force:
+            if state == self.last_state:
+                if new_client is not None:
+                    self.send_encoded(new_client, self.state_packet)
                 return
-            self.last_state = encoded
+            self.last_state = state
             self.revision += 1
-            packet = dict(state, type='state', epoch=self.epoch, revision=self.revision)
+            self.state_packet = encode_packet(dict(state, type='state', epoch=self.epoch,
+                                                  revision=self.revision))
             for client in list(self.clients):
-                self.send(client, packet)
+                self.send_encoded(client, self.state_packet)
 
     def call(self, args):
         result = {}
@@ -194,16 +214,21 @@ class Service:
                 self.send(client, reply)
 
     def poll_due(self):
-        config = self.h.load_config()
-        if not any(a['enabled'] for a in config['accounts']):
+        stamp = file_stamp(self.h.CONFIG_PATH)
+        if self.poll_settings is None or stamp != self.poll_config_stamp:
+            config = self.h.load_config()
+            self.poll_settings = (any(account['enabled'] for account in config['accounts']),
+                                  config['poll_interval_minutes'] * 60)
+            self.poll_config_stamp = stamp
+        enabled, interval = self.poll_settings
+        if not enabled:
             return False
         now = time.monotonic()
         if self.last_poll is None:
             snapshot = self.h.load_runtime_snapshot() or {}
-            age = max(0, min(config['poll_interval_minutes'] * 60,
-                             time.time() - snapshot.get('checked_at', 0)))
+            age = max(0, min(interval, time.time() - snapshot.get('checked_at', 0)))
             self.last_poll = now - age
-        return now >= self.retry_poll_at and now - self.last_poll >= config['poll_interval_minutes'] * 60
+        return now >= self.retry_poll_at and now - self.last_poll >= interval
 
     def submit_network(self, args, client=None, request_id=None):
         with self.lock:
@@ -307,7 +332,7 @@ class Service:
                     return
                 channel = Peer(client)
                 self.clients[client] = channel
-                self.publish(force=True)
+                self.publish(new_client=client)
             client.settimeout(5)
             with client.makefile('rb', buffering=0) as stream:
                 while not self.stop.is_set():
@@ -362,12 +387,11 @@ class Service:
                         modified = []
                         for file in (self.h.CONFIG_PATH, self.h.OAUTH_CLIENT_PATH):
                             try:
-                                stat = file.stat()
-                                modified.append((stat.st_mtime_ns, stat.st_size, stat.st_ino, stat.st_mode))
-                            except OSError:
-                                modified.append(None)
-                        if modified != self.config_mtime:
-                            self.config_mtime = modified
+                                modified.append(file_stamp(file))
+                            except OSError as error:
+                                modified.append(error.errno)
+                        if modified != self.watched_files:
+                            self.watched_files = modified
                             self.publish()
                     if active:
                         self.schedule_poll()

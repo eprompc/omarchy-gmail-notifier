@@ -12,15 +12,17 @@ function widget() {
     flashDurationSeconds: 60, flashUntilClicked: false, pollIntervalMinutes: 2,
     fontSizeOffset: 0, panelWidth: 376, language: 'auto', oauthReady: false,
     lastError: '', selectedAccountId: '',
+    manageButton: {}, visibleAccounts: [], accountBadges: {itemAt: () => null},
+    panelLoader: {item: {open() {ctx.opened = true;}}},
     Commons: {I18n: {language: 'es'}},
     Qt: {callLater: fn => fn()}, clientProcess: {write: line => sent.push(JSON.parse(line))},
-    injectPanel() {},
+    injectPanel() {}, showSettings() {ctx.settingsMode = true;},
   };
   ctx.root = ctx;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync('Model.js', 'utf8').replace(/^\.pragma library\s*/, ''), ctx);
   ctx.Model = ctx;
-  for (const name of ['sendPacket', 'receivePacket', 'receiveSnapshot', 'runAction', 'startNextAction']) {
+  for (const name of ['panelAnchor', 'open', 'sendPacket', 'receivePacket', 'receiveSnapshot', 'runAction', 'startNextAction']) {
     const start = source.indexOf('  function ' + name + '(');
     let end = source.indexOf('\n  function ', start + 1);
     if (end < 0) end = source.length;
@@ -56,6 +58,41 @@ test('a new service epoch is accepted after reconnecting', () => {
   const {ctx} = widget();ctx.receivePacket(state(10));ctx.connected=false;
   const fresh=JSON.parse(state(1));fresh.epoch='epoch2';ctx.receivePacket(JSON.stringify(fresh));
   assert.equal(ctx.stateEpoch,'epoch2');assert.equal(ctx.stateRevision,1);
+});
+
+test('opening from Omarchy with unread messages selects a valid settings anchor', () => {
+  const {ctx} = widget();
+  ctx.receivePacket(state(1));
+  ctx.settingsMode = false;
+  ctx.open();
+  assert.equal(ctx.opened, true);
+  assert.equal(ctx.settingsMode, true);
+  assert.equal(ctx.panelAnchor(), ctx.manageButton);
+});
+
+test('account panel follows a recreated badge and falls back when removed', () => {
+  const {ctx} = widget();
+  ctx.receivePacket(state(1));
+  ctx.opened = true;
+  ctx.settingsMode = false;
+  ctx.selectedAccountId = 'a';
+  ctx.visibleAccounts = ctx.accounts;
+  const newBadge = {};
+  ctx.accountBadges.itemAt = () => newBadge;
+  assert.equal(ctx.panelAnchor(), newBadge);
+  ctx.visibleAccounts = [];
+  assert.equal(ctx.panelAnchor(), ctx.manageButton);
+  const removed = JSON.parse(state(2));
+  removed.accounts = [];
+  ctx.receivePacket(JSON.stringify(removed));
+  assert.equal(ctx.settingsMode, true);
+});
+
+test('fire-and-forget acknowledgement never becomes a foreground error', () => {
+  const {ctx} = widget();
+  ctx.receivePacket(state(1));
+  ctx.receivePacket('{"type":"result","request_id":0,"ok":false,"error":"Expired alert"}');
+  assert.equal(ctx.actionError, '');
 });
 
 test('refresh clicks on a busy monitor never enqueue more network requests', () => {

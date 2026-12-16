@@ -77,11 +77,20 @@ BarWidget {
   readonly property bool popoutSwitchClosing: panelLoader.item
     ? panelLoader.item.popoutSwitchClosing === true
     : false
+  readonly property var visibleAccounts: Model.visibleAccounts(accounts)
+
+  function panelAnchor() {
+    if (!settingsMode) {
+      var index = visibleAccounts.findIndex(function(account) { return account.id === selectedAccountId })
+      if (index >= 0) return accountBadges.itemAt(index) || manageButton
+    }
+    return manageButton
+  }
 
   function injectPanel() {
     if (!panelLoader.item) return
     panelLoader.item.bar = root.bar
-    panelLoader.item.anchorItem = settingsMode ? manageButton : selectedAnchor
+    panelLoader.item.anchorItem = panelAnchor()
     panelLoader.item.hostWidget = root
     panelLoader.item.accounts = root.accounts
     panelLoader.item.selectedAccountId = root.selectedAccountId
@@ -99,12 +108,8 @@ BarWidget {
   }
 
   function open() {
-    if (accounts.length === 0) {
-      settingsMode = true
-      selectedAnchor = manageButton
-    } else if (!Model.visibleAccounts(accounts).length) {
-      settingsMode = true
-    }
+    if (!Model.accountById(accounts, selectedAccountId)) settingsMode = true
+    panelLoader.active = true
     injectPanel()
     if (panelLoader.item) panelLoader.item.open()
   }
@@ -114,20 +119,19 @@ BarWidget {
   }
 
   function toggle() {
-    if (panelLoader.item) panelLoader.item.toggle()
+    if (opened) close()
+    else open()
   }
 
   function closeForPopoutSwitch() {
     if (panelLoader.item) panelLoader.item.closeForPopoutSwitch()
   }
 
-  function showAccount(accountId, anchor) {
+  function showAccount(accountId) {
     pendingDetailsId = ""
     var wasSame = selectedAccountId === accountId && !settingsMode && opened
     selectedAccountId = accountId
     settingsMode = false
-    selectedAnchor = anchor
-    injectPanel()
     if (wasSame) close()
     else {
       open()
@@ -136,10 +140,9 @@ BarWidget {
     }
   }
 
-  function showSettings(anchor) {
+  function showSettings() {
     pendingDetailsId = ""
     settingsMode = true
-    selectedAnchor = anchor || (root.accounts.length === 0 ? manageButton : selectedAnchor)
     injectPanel()
     if (!opened) open()
   }
@@ -174,8 +177,8 @@ BarWidget {
         }
         if (packet.epoch !== stateEpoch || Number(packet.revision) <= stateRevision) return
         stateRevision = Number(packet.revision)
-        receiveSnapshot(value)
-      } else if (packet.type === "result" && packet.request_id === requestSequence) {
+        receiveSnapshot(packet)
+      } else if (packet.type === "result" && isActionRunning && packet.request_id === requestSequence) {
         var completed = currentAction
         currentAction = []
         isActionRunning = false
@@ -201,9 +204,8 @@ BarWidget {
     }
   }
 
-  function receiveSnapshot(value) {
+  function receiveSnapshot(result) {
     try {
-      var result = JSON.parse(value)
       networkBusy = result.network_busy === true
       if (result.ok !== true) {
         lastError = String(result.error || "Could not read Gmail status")
@@ -224,10 +226,8 @@ BarWidget {
       oauthReady = result.oauth_ready === true
       oauthStatus = String(result.oauth_status || (oauthReady ? "ready" : "missing"))
       lastError = String(result.error || result.network_error || "")
-      injectPanel()
-      var selected = Model.accountById(accounts, selectedAccountId)
-      if (!settingsMode && selected && Model.messageCount(selected) === 0)
-        selectedAnchor = manageButton
+      if (opened && !settingsMode && !Model.accountById(accounts, selectedAccountId))
+        showSettings()
       injectPanel()
       Qt.callLater(startNextAction)
     } catch (error) {
@@ -272,14 +272,12 @@ BarWidget {
     runAction([action, accountId, String(value)])
   }
 
-  property var selectedAnchor: null
   readonly property string helperPath: decodeURIComponent(
     String(Qt.resolvedUrl("helper/main.py")).replace("file://", ""))
 
   implicitWidth: row.implicitWidth
   implicitHeight: row.implicitHeight
   onBarChanged: injectPanel()
-  onAccountsChanged: injectPanel()
   onSettingsModeChanged: injectPanel()
   onSelectedAccountIdChanged: injectPanel()
 
@@ -317,7 +315,7 @@ BarWidget {
 
   Loader {
     id: panelLoader
-    active: true
+    active: false
     source: Qt.resolvedUrl("Panel.qml")
     visible: false
     onLoaded: {
@@ -340,7 +338,7 @@ BarWidget {
       fixedWidth: manageEnvelope.implicitWidth + scaledHorizontalMargin * 2
       tooltipText: root.tr("Configuración de Gmail y añadir cuentas", "Gmail settings and add accounts")
       onPressed: function(buttonCode) {
-        if (buttonCode === Qt.LeftButton) root.showSettings(manageButton)
+        if (buttonCode === Qt.LeftButton) root.showSettings()
       }
 
       EnvelopeIcon {
@@ -351,7 +349,10 @@ BarWidget {
     }
 
     Repeater {
-      model: Model.visibleAccounts(root.accounts)
+      id: accountBadges
+      model: root.visibleAccounts
+      onItemAdded: Qt.callLater(root.injectPanel)
+      onItemRemoved: Qt.callLater(root.injectPanel)
 
       delegate: WidgetButton {
         id: accountButton
@@ -375,10 +376,10 @@ BarWidget {
         onPressed: function(buttonCode) {
           root.stopFlashing(account.id)
           if (buttonCode === Qt.LeftButton) {
-            if (account.enabled === false) root.showSettings(accountButton)
-            else root.showAccount(account.id, accountButton)
+            if (account.enabled === false) root.showSettings()
+            else root.showAccount(account.id)
           }
-          else if (buttonCode === Qt.RightButton) root.showSettings(accountButton)
+          else if (buttonCode === Qt.RightButton) root.showSettings()
         }
 
         Row {

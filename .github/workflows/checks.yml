@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Desktop IPC dependencies for isolated integration tests
-        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-secret-1 dbus-daemon python3-venv gnome-keyring
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-secret-1 dbus-daemon python3-venv gnome-keyring jq
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -27,3 +27,14 @@ jobs:
           for file in *.qml; do /tmp/qml-check/bin/pyside6-qmlformat "$file" > /dev/null; done
       - name: Render localized setup guide with host shims
         run: QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /tmp/qml-check/bin/python tests/setup_help_qml.py
+      - name: Check Omarchy 4.5 and 4.6 plugin contracts
+        run: |
+          for ref in v4.5.0 v4.6.1; do
+            sources="$RUNNER_TEMP/omarchy-contracts/$ref"
+            mkdir -p "$sources"
+            for path in bin/omarchy-plugin-validate shell/Ui/BarWidget.qml shell/Ui/Panel.qml shell/Ui/PanelController.qml; do
+              curl -fsSL --retry 2 "https://raw.githubusercontent.com/omacom/omarchy/$ref/$path" -o "$sources/${path##*/}"
+            done
+            bash "$sources/omarchy-plugin-validate" .
+            /tmp/qml-check/bin/python tests/omarchy_panel_qml.py "$sources"
+          done

@@ -56,9 +56,9 @@ omarchy plugin remove eprom.gmail-notifier
 
 Requirements: **Omarchy 4.5 or newer**, `python3`, `python-gobject` (Gio/GLib introspection), `libsecret` (including the Secret typelib), and an unlocked Secret Service in the desktop session. The plugin does not install these packages. A Python virtual environment without the system introspection modules is not supported. `notify-send`, `busctl` and `secret-tool` are not used by this version.
 
-### Omarchy 4.5 compatibility
+### Omarchy compatibility
 
-The plugin uses Omarchy's schema 1 `bar-widget` contract and is compatible with Omarchy 4.5 (Quattro). Validate a checkout before enabling it:
+The plugin uses Omarchy's schema 1 `bar-widget` contract. CI runs the official validators and tests the plugin's panel against the QML base components from Omarchy 4.5.0 and 4.6.1. The Qt test uses substitutes for the Wayland popup, theme, and IPC. For a desktop check, open the panel from the envelope, switch to another bar panel with Tab and back with Shift+Tab, and check that notification acknowledgements and refreshes reach both monitors.
 
 ```bash
 omarchy plugin validate .
