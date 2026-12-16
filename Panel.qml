@@ -407,7 +407,7 @@ Panel {
               width: parent.width - (Style.space(24) * 2 + Style.space(4) * 3 + initialField.width)
               text: (modelData.enabled === false ? "○ " : "● ") + modelData.email
               textFormat: Text.PlainText
-              color: modelData.enabled === false ? Color.muted : root.foreground
+              color: modelData.enabled === false ? Commons.Color.muted : root.foreground
               elide: Text.ElideRight
               font.pixelSize: Style.font.body
               anchors.verticalCenter: parent.verticalCenter

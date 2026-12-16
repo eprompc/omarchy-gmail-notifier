@@ -48,7 +48,7 @@ BarWidget {
 
   component EnvelopeIcon: Item {
     id: envelopeRoot
-    property color iconColor: root.bar ? root.bar.foreground : Color.foreground
+    required property color iconColor
     implicitWidth: Style.bar.iconCanvas
     implicitHeight: Style.bar.iconCanvas
 
@@ -275,8 +275,8 @@ BarWidget {
   readonly property string helperPath: decodeURIComponent(
     String(Qt.resolvedUrl("helper/main.py")).replace("file://", ""))
 
-  implicitWidth: row.implicitWidth
-  implicitHeight: row.implicitHeight
+  implicitWidth: badgeGrid.implicitWidth
+  implicitHeight: badgeGrid.implicitHeight
   onBarChanged: injectPanel()
   onSettingsModeChanged: injectPanel()
   onSelectedAccountIdChanged: injectPanel()
@@ -324,9 +324,13 @@ BarWidget {
     }
   }
 
-  Row {
-    id: row
+  Grid {
+    id: badgeGrid
+    rows: root.vertical ? -1 : 1
+    columns: root.vertical ? 1 : -1
     spacing: Style.space(2)
+    horizontalItemAlignment: Grid.AlignHCenter
+    verticalItemAlignment: Grid.AlignVCenter
 
     WidgetButton {
       id: manageButton
@@ -335,7 +339,8 @@ BarWidget {
       text: ""
       labelVisible: false
       hasVisualContent: true
-      fixedWidth: manageEnvelope.implicitWidth + scaledHorizontalMargin * 2
+      fixedWidth: root.vertical ? root.barSize : manageEnvelope.implicitWidth + scaledHorizontalMargin * 2
+      fixedHeight: root.vertical ? root.barSize : -1
       tooltipText: root.tr("Configuración de Gmail y añadir cuentas", "Gmail settings and add accounts")
       onPressed: function(buttonCode) {
         if (buttonCode === Qt.LeftButton) root.showSettings()
@@ -366,7 +371,8 @@ BarWidget {
         text: ""
         labelVisible: false
         hasVisualContent: true
-        fixedWidth: accountLabel.implicitWidth + scaledHorizontalMargin * 2
+        fixedWidth: root.vertical ? root.barSize : accountLabel.implicitWidth + scaledHorizontalMargin * 2
+        fixedHeight: root.vertical ? Math.max(root.barSize, accountLabel.implicitHeight + Style.space(4)) : -1
         tooltipText: Model.escapeMarkup(account.enabled === false
           ? root.tr("%1 — pausada", "%1 — paused").arg(account.email)
           : (root.language === "auto"
@@ -382,19 +388,28 @@ BarWidget {
           else if (buttonCode === Qt.RightButton) root.showSettings()
         }
 
-        Row {
+        Grid {
           id: accountLabel
           anchors.centerIn: parent
+          rows: root.vertical ? -1 : 1
+          columns: root.vertical ? 1 : -1
           spacing: Style.space(3)
+          horizontalItemAlignment: Grid.AlignHCenter
+          verticalItemAlignment: Grid.AlignVCenter
 
           Text {
             text: Model.normalizedInitial(accountButton.account.initial, accountButton.account.email)
             textFormat: Text.PlainText
+            width: root.vertical ? Math.max(1, root.barSize - 2 * accountButton.scaledHorizontalMargin) : implicitWidth
+            fontSizeMode: root.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 8
+            elide: Text.ElideRight
             color: accountButton.account.enabled === false
               ? Qt.rgba(accountButton.foreground.r, accountButton.foreground.g, accountButton.foreground.b, 0.45)
               : accountButton.foreground
             font.family: accountButton.fontFamily
             font.pixelSize: accountButton.fontSize
+            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
           }
 
@@ -402,7 +417,7 @@ BarWidget {
             id: countBadge
             readonly property bool active: accountButton.unreadCount > 0 && accountButton.account.enabled !== false
             readonly property bool flashFill: accountButton.isFlashing && accountButton.flashOn
-            width: Style.space(24)
+            width: root.vertical ? Math.min(root.barSize, Style.space(24)) : Style.space(24)
             height: Style.space(15)
             radius: Style.space(3)
             color: flashFill ? accountButton.activeColor : "transparent"
@@ -411,14 +426,13 @@ BarWidget {
               : accountButton.account.enabled === false
                 ? Qt.rgba(accountButton.foreground.r, accountButton.foreground.g, accountButton.foreground.b, 0.45)
                 : Qt.darker(accountButton.foreground, 1.7)
-            anchors.verticalCenter: parent.verticalCenter
 
             Text {
               id: countLabel
               anchors.centerIn: parent
               text: accountButton.unreadCount > 99 ? "99+" : Commons.I18n.formatNumber(accountButton.unreadCount)
               textFormat: Text.PlainText
-              color: countBadge.flashFill ? Color.background
+              color: countBadge.flashFill ? Commons.Color.background
                 : countBadge.active ? accountButton.activeColor
                 : accountButton.account.enabled === false
                 ? Qt.rgba(accountButton.foreground.r, accountButton.foreground.g, accountButton.foreground.b, 0.45)

@@ -95,11 +95,16 @@ SHIMS = {
           property bool labelVisible
           property bool hasVisualContent
           property real fixedWidth
+          property real fixedHeight
           property string tooltipText
-          property color foreground: "white"
-          property color activeColor: "cyan"
+          property color foreground: bar ? bar.barForeground : "white"
+          property color activeColor: bar ? bar.urgent : "cyan"
           property string fontFamily: "sans-serif"
           property int fontSize: 14
+          implicitWidth: fixedWidth > 0 ? fixedWidth : bar.barSize
+          implicitHeight: fixedHeight > 0 ? fixedHeight : bar.barSize
+          width: implicitWidth
+          height: implicitHeight
           signal pressed(int button)
         }''',
         'Button': '''Item {
@@ -144,6 +149,41 @@ with tempfile.TemporaryDirectory() as temporary:
     entry.write_text('''import QtQuick
 import %s as Plugin
 Plugin.BarWidget {
+  bar: QtObject {
+    property bool vertical: false
+    property int barSize: 32
+    property color foreground: "white"
+    property color barForeground: "yellow"
+    property color urgent: "red"
+    property string fontFamily: "sans-serif"
+  }
+
+  function prepareLayout() {
+    receivePacket(JSON.stringify({type:"state", ok:true, epoch:"test", revision:4,
+      accounts:[{id:"mail", email:"mail@example.invalid", initial:"ABCDEFG", unread_count:130, messages:[]}],
+      alerts:{mail:{event_id:"alert", expires_at:0, acknowledged:false}}}))
+    selectedAccountId = "mail"
+    settingsMode = false
+  }
+
+  function orientVertically() { bar.vertical = true }
+
+  function checkLayout(vertical) {
+    var badge = panelAnchor()
+    settingsMode = true
+    var envelope = panelAnchor()
+    settingsMode = false
+    if (badge.foreground !== bar.barForeground || envelope.foreground !== bar.barForeground)
+      return "button foreground does not follow the bar"
+    if (vertical) {
+      if (badge.y < envelope.height || badge.width !== bar.barSize || implicitWidth !== bar.barSize)
+        return "vertical badge exceeds the bar width or overlaps the envelope"
+    } else if (badge.x < envelope.width || badge.y !== envelope.y || implicitHeight !== bar.barSize) {
+      return "horizontal badge does not sit next to the envelope"
+    }
+    return ""
+  }
+
   function exercise() {
     receivePacket(JSON.stringify({type:"state", ok:true, epoch:"test", revision:1,
       accounts:[{id:"mail", email:"mail@example.invalid", unread_count:1, messages:[]}]}))
@@ -171,11 +211,20 @@ Plugin.BarWidget {
     view.engine().addImportPath(str(directory))
     view.setSource(QUrl.fromLocalFile(str(entry)))
     assert view.status() == QQuickView.Ready, [error.toString() for error in view.errors()]
+    view.show()
     widget = view.rootObject()
     failure = widget.exercise()
     assert not failure, failure
     QTest.qWait(20)
     assert not widget.property('popoutSwitchClosing'), 'handoff did not clear on the next Qt turn'
+    widget.prepareLayout()
+    QTest.qWait(30)
+    failure = widget.checkLayout(False)
+    assert not failure, failure
+    widget.orientVertically()
+    QTest.qWait(30)
+    failure = widget.checkLayout(True)
+    assert not failure, failure
     assert not warnings, '\n'.join(warnings)
     view.close()
-print(f'Panel lifecycle and badge anchors passed using Omarchy {UPSTREAM.name} base QML.')
+print(f'Panel lifecycle, badge anchors and horizontal/vertical layout passed using Omarchy {UPSTREAM.name} base QML.')

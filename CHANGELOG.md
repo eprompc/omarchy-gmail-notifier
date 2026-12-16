@@ -2,6 +2,7 @@
 
 ## 0.3.6 — candidate
 
+- Qualify Omarchy theme colors for Qt 6.12 and stack Gmail badges in vertical bars. Preserve the shell button's theme-aware foreground on transparent bars.
 - Follow Omarchy's panel handoff when switching with the keyboard. Open from the envelope if no account is selected and keep the panel anchored when an unread badge disappears.
 - Load each monitor's panel on first use and encode each shared state update once. A newly connected monitor receives the current revision without triggering a redundant broadcast.
 - Reuse polling settings until configuration changes. Keep the existing refresh rules, account settings and Gmail authorizations.
