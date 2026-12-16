@@ -18,7 +18,7 @@ A lightweight personal Omarchy bar widget that checks multiple Gmail accounts wi
 
 - One account badge per account with unread messages. The user chooses a one-to-seven-character label and can reorder accounts.
 - Clicking an account badge shows sender and subject in pages of 50 unread Inbox messages; use **Load messages** to fetch another page. The plugin never reads message bodies and has no mail actions. Clicking an account stops any active new-mail flashing immediately.
-- Header includes a manual **Update** button to immediately query Gmail on demand.
+- Opening the widget checks all active accounts. All monitors share one refresh at a time, and the header still offers a manual **Update** button.
 - Account headings and separators follow Omarchy's live popup-border color. Sender display names use the theme accent, without bold; subjects use the normal theme foreground.
 - Themed styling with dynamic Omarchy tokens: "Add Gmail account" button uses the active theme's green (`themeGreen` from `colors.toml` / `Color.accent`) with a 2 px thick border; "Remove" and confirmation use urgent red (`themeRed` from `Color.urgent` / `colors.toml`).
 - Cleaner two-line layout per account: top line has reorder arrows (`↑` and `↓`), status dot, email address, and label field; bottom line has desktop alerts toggle (`Ui.ToggleSwitch`), pause/resume button, and remove button.

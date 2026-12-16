@@ -9,20 +9,22 @@ function widget() {
     connected: false, stateEpoch: '', stateRevision: -1,
     accounts: [], alerts: {}, actionQueue: [], currentAction: [], requestSequence: 0,
     isActionRunning: false, networkBusy: false, pendingDetailsId: '', actionError: '', settingsMode: true, opened: false,
+    openRefreshPending: false,
     flashDurationSeconds: 60, flashUntilClicked: false, pollIntervalMinutes: 2,
     fontSizeOffset: 0, panelWidth: 376, language: 'auto', oauthReady: false,
     lastError: '', selectedAccountId: '',
     manageButton: {}, visibleAccounts: [], accountBadges: {itemAt: () => null},
-    panelLoader: {item: {open() {ctx.opened = true;}}},
+    panelLoader: {item: {open() {ctx.opened = true;}, close() {ctx.opened = false;}}},
     Commons: {I18n: {language: 'es'}},
     Qt: {callLater: fn => fn()}, clientProcess: {write: line => sent.push(JSON.parse(line))},
-    injectPanel() {}, showSettings() {ctx.settingsMode = true;},
+    injectPanel() {},
   };
   ctx.root = ctx;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync('Model.js', 'utf8').replace(/^\.pragma library\s*/, ''), ctx);
   ctx.Model = ctx;
-  for (const name of ['panelAnchor', 'open', 'sendPacket', 'receivePacket', 'receiveSnapshot', 'runAction', 'startNextAction']) {
+  for (const name of ['panelAnchor', 'open', 'requestOpenRefresh', 'close', 'showSettings', 'showAccount',
+    'sendPacket', 'receivePacket', 'receiveSnapshot', 'runAction', 'startNextAction']) {
     const start = source.indexOf('  function ' + name + '(');
     let end = source.indexOf('\n  function ', start + 1);
     if (end < 0) end = source.length;
@@ -71,7 +73,7 @@ test('opening from Omarchy with unread messages selects a valid settings anchor'
 });
 
 test('account panel follows a recreated badge and falls back when removed', () => {
-  const {ctx} = widget();
+  const {ctx, sent} = widget();
   ctx.receivePacket(state(1));
   ctx.opened = true;
   ctx.settingsMode = false;
@@ -86,6 +88,32 @@ test('account panel follows a recreated badge and falls back when removed', () =
   removed.accounts = [];
   ctx.receivePacket(JSON.stringify(removed));
   assert.equal(ctx.settingsMode, true);
+  assert.equal(sent.filter(packet => packet.args[0] === 'refresh-on-open').length, 0);
+});
+
+test('opening settings or a Gmail badge requests a refresh before loading details', () => {
+  const {ctx, sent} = widget();
+  ctx.receivePacket(state(1));
+  ctx.showSettings();
+  assert.equal(ctx.opened, true);
+  assert.deepEqual(sent.at(-1), {args: ['refresh-on-open'], request_id: 0});
+  ctx.showAccount('a');
+  assert.deepEqual(sent.slice(-2).map(packet => packet.args), [['refresh-on-open'], ['details', 'a']]);
+  ctx.showAccount('a');
+  assert.equal(ctx.opened, false);
+  assert.equal(sent.filter(packet => packet.args[0] === 'refresh-on-open').length, 2);
+});
+
+test('opening during initial connection sends a single refresh once connected', () => {
+  const {ctx, sent} = widget();
+  ctx.showSettings();
+  ctx.showSettings();
+  assert.equal(sent.length, 0);
+  ctx.receivePacket(state(1));
+  ctx.receivePacket(state(2));
+  assert.deepEqual(sent.filter(packet => packet.args[0] === 'refresh-on-open'),
+    [{args: ['refresh-on-open'], request_id: 0}]);
+  assert.equal(ctx.openRefreshPending, false);
 });
 
 test('fire-and-forget acknowledgement never becomes a foreground error', () => {

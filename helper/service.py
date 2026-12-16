@@ -113,6 +113,7 @@ class Service:
         self.cancel_network = threading.Event()
         self.last_poll = None
         self.retry_poll_at = 0
+        self.open_refresh_pending = False
         self.watched_files = None
         self.poll_config_stamp = None
         self.poll_settings = None
@@ -222,13 +223,14 @@ class Service:
             self.poll_config_stamp = stamp
         enabled, interval = self.poll_settings
         if not enabled:
+            self.open_refresh_pending = False
             return False
         now = time.monotonic()
         if self.last_poll is None:
             snapshot = self.h.load_runtime_snapshot() or {}
             age = max(0, min(interval, time.time() - snapshot.get('checked_at', 0)))
             self.last_poll = now - age
-        return now >= self.retry_poll_at and now - self.last_poll >= interval
+        return now >= self.retry_poll_at and (self.open_refresh_pending or now - self.last_poll >= interval)
 
     def submit_network(self, args, client=None, request_id=None):
         with self.lock:
@@ -248,11 +250,17 @@ class Service:
                     self.send(client, {'type': 'result', 'request_id': request_id,
                                        'ok': False, 'code': 'busy', 'error': 'A mail query is already queued.'})
                 return False
+            if args[0] in ('snapshot', 'update'):
+                self.open_refresh_pending = False
             self.publish()
             return True
 
-    def schedule_poll(self):
+    def schedule_poll(self, on_open=False):
         with self.lock:
+            # An active sweep already covers this click. Other network work
+            # leaves at most one follow-up sweep for all monitors.
+            if on_open and self.network_operation not in ('snapshot', 'update'):
+                self.open_refresh_pending = True
             if self.network_busy:
                 return False
             try:
@@ -298,7 +306,7 @@ class Service:
         if not isinstance(args, list) or not args or len(args) > 4 or not all(
                 isinstance(x, str) and len(x) <= 1024 and '\0' not in x for x in args):
             raise ValueError('Invalid action')
-        allowed = {'ack-alert', 'details', 'more-details', 'update', 'set-enabled', 'set-initial',
+        allowed = {'ack-alert', 'details', 'more-details', 'update', 'refresh-on-open', 'set-enabled', 'set-initial',
                    'set-notifications', 'set-interval', 'set-display', 'move-account', 'remove-account',
                    'add-account', 'cancel-auth', 'language', 'check-setup', 'list-destinations',
                    'set-destination', 'test-destination', 'open-inbox', 'import-ferdium'}
@@ -311,6 +319,9 @@ class Service:
         if args[0] == 'cancel-auth':
             if self.network_operation == 'add-account':
                 self.cancel_network.set()
+            return
+        if args == ['refresh-on-open']:
+            self.schedule_poll(on_open=True)
             return
         if args[0] in {'details', 'more-details', 'update', 'add-account'}:
             # An overdue poll has priority over repeated panel/detail requests.

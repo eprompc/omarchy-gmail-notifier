@@ -33,6 +33,7 @@ BarWidget {
   property int requestSequence: 0
   property bool isActionRunning: false
   property bool networkBusy: false
+  property bool openRefreshPending: false
   property string pendingDetailsId: ""
   property string actionError: ""
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -111,7 +112,14 @@ BarWidget {
     if (!Model.accountById(accounts, selectedAccountId)) settingsMode = true
     panelLoader.active = true
     injectPanel()
-    if (panelLoader.item) panelLoader.item.open()
+    if (panelLoader.item) {
+      panelLoader.item.open()
+      requestOpenRefresh()
+    }
+  }
+
+  function requestOpenRefresh() {
+    openRefreshPending = !sendPacket(["refresh-on-open"], 0)
   }
 
   function close() {
@@ -135,7 +143,7 @@ BarWidget {
     if (wasSame) close()
     else {
       open()
-      if (networkBusy || isActionRunning) pendingDetailsId = accountId
+      if (!connected || networkBusy || isActionRunning) pendingDetailsId = accountId
       else runAction(["details", accountId])
     }
   }
@@ -143,8 +151,7 @@ BarWidget {
   function showSettings() {
     pendingDetailsId = ""
     settingsMode = true
-    injectPanel()
-    if (!opened) open()
+    open()
   }
 
   function isAccountFlashing(accountId) {
@@ -174,6 +181,7 @@ BarWidget {
           stateEpoch = packet.epoch
           stateRevision = -1
           sendPacket(["language", Commons.I18n.language], 0)
+          if (openRefreshPending) requestOpenRefresh()
         }
         if (packet.epoch !== stateEpoch || Number(packet.revision) <= stateRevision) return
         stateRevision = Number(packet.revision)
@@ -226,8 +234,10 @@ BarWidget {
       oauthReady = result.oauth_ready === true
       oauthStatus = String(result.oauth_status || (oauthReady ? "ready" : "missing"))
       lastError = String(result.error || result.network_error || "")
-      if (opened && !settingsMode && !Model.accountById(accounts, selectedAccountId))
-        showSettings()
+      if (opened && !settingsMode && !Model.accountById(accounts, selectedAccountId)) {
+        pendingDetailsId = ""
+        settingsMode = true
+      }
       injectPanel()
       Qt.callLater(startNextAction)
     } catch (error) {
