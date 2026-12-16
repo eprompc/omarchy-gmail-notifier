@@ -13,7 +13,7 @@ Google revocation/expiry, Testing-mode seven-day limits, lost/replaced client fi
 Run TESTING.md's full Python/JavaScript, D-Bus, Secret Service and manifest checks, plus:
 
 ```bash
-node scripts/render-setup-docs.cjs --check
+node scripts/render-oauth-docs.cjs --check
 # With PySide6-Essentials installed in a development environment:
 pyside6-qmlformat OAuthSetupHelp.qml > /dev/null
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/setup_help_qml.py
