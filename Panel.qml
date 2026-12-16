@@ -34,22 +34,22 @@ Panel {
   property bool isActionRunning: false
   property bool networkBusy: false
 
-  property color themeGreen: Color.accent
-  property color themeRed: (root.bar && root.bar.urgent) ? root.bar.urgent : Color.urgent
+  property color themeGreen: Commons.Color.accent
+  property color themeRed: (root.bar && root.bar.urgent) ? root.bar.urgent : Commons.Color.urgent
 
   FileView {
     id: themeColorsView
-    path: Color.currentThemePath + "/colors.toml"
+    path: Commons.Color.currentThemePath + "/colors.toml"
     printErrors: false
     watchChanges: true
     onPathChanged: {
-      root.themeGreen = Color.accent
-      root.themeRed = Color.urgent
+      root.themeGreen = Commons.Color.accent
+      root.themeRed = Commons.Color.urgent
     }
     onFileChanged: reload()
     onLoaded: {
-      root.themeGreen = Color.accent
-      root.themeRed = Color.urgent
+      root.themeGreen = Commons.Color.accent
+      root.themeRed = Commons.Color.urgent
       var lines = text().split("\n")
       for (var i = 0; i < lines.length; i++) {
         var matchG = lines[i].match(/^\s*green\s*=\s*["']?(#[0-9A-Fa-f]{6})/)
@@ -65,16 +65,8 @@ Panel {
   readonly property color panelAccent: Border.color(panel.borderSpec)
   readonly property color panelText: root.foreground
 
-  readonly property bool popoutSwitchClosing: false
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
 
-  function open() { root.controller.show() }
-  function close() { root.controller.hide() }
-  function toggle() {
-    if (root.opened) close()
-    else open()
-  }
-  function closeForPopoutSwitch() { close() }
   function switchPanel(direction) {
     if (root.bar && typeof root.bar.switchPanelFrom === "function")
       return root.bar.switchPanelFrom(root.hostWidget || root, direction)
@@ -415,7 +407,7 @@ Panel {
               width: parent.width - (Style.space(24) * 2 + Style.space(4) * 3 + initialField.width)
               text: (modelData.enabled === false ? "○ " : "● ") + modelData.email
               textFormat: Text.PlainText
-              color: modelData.enabled === false ? Color.muted : root.foreground
+              color: modelData.enabled === false ? Commons.Color.muted : root.foreground
               elide: Text.ElideRight
               font.pixelSize: Style.font.body
               anchors.verticalCenter: parent.verticalCenter

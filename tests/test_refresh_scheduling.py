@@ -39,6 +39,54 @@ class RefreshSchedulingTests(unittest.TestCase):
         rejected = [m for c in clients for m in c.messages if m.get('code') == 'busy']
         self.assertEqual(len(rejected), 99)
 
+    def test_open_refreshes_all_active_accounts_once_across_monitors(self):
+        self.enabled_accounts()
+        clients = [test_service.FakeClient(), test_service.FakeClient()]
+        self.service.clients = {client: True for client in clients}
+        self.service.last_poll = 100
+        with patch('service.time.monotonic', return_value=101), \
+                patch('service.run_job', return_value={'ok': True}) as query:
+            for index in range(10):
+                self.service.request({'args': ['refresh-on-open'], 'request_id': 0}, clients[index % 2])
+            self.assertEqual(self.service.jobs.qsize(), 1)
+            self.service.execute(*self.service.jobs.get_nowait())
+            self.assertFalse(self.service.schedule_poll())
+        self.assertEqual([call.args[1] for call in query.call_args_list],
+                         [['poll-one', 'a', 'false'], ['poll-one', 'b', 'false']])
+        self.assertEqual(clients[0].messages, clients[1].messages)
+        busy_states = [message['network_busy'] for message in clients[0].messages]
+        self.assertTrue(busy_states[0])
+        self.assertFalse(busy_states[-1])
+
+    def test_open_during_details_leaves_one_follow_up_sweep(self):
+        self.enabled_accounts()
+        self.service.last_poll = 100
+        self.service.submit_network(['details', 'a'])
+        details = self.service.jobs.get_nowait()
+        for _ in range(10):
+            self.service.request({'args': ['refresh-on-open'], 'request_id': 0}, None)
+        self.assertTrue(self.service.jobs.empty())
+        with patch('service.time.monotonic', return_value=101), \
+                patch.object(self.service, 'run_network', return_value={'ok': True}):
+            self.service.execute(*details)
+            self.assertTrue(self.service.schedule_poll())
+            self.assertFalse(self.service.schedule_poll())
+        self.assertEqual(self.service.jobs.get_nowait()[0], ['snapshot'])
+        self.assertFalse(self.service.open_refresh_pending)
+
+    def test_open_respects_backoff_and_does_not_run_with_only_paused_accounts(self):
+        self.service.request({'args': ['refresh-on-open'], 'request_id': 0}, None)
+        self.assertTrue(self.service.jobs.empty())
+        self.assertFalse(self.service.open_refresh_pending)
+        self.enabled_accounts()
+        self.service.last_poll = 100
+        self.service.retry_poll_at = 130
+        with patch('service.time.monotonic', return_value=120):
+            self.service.request({'args': ['refresh-on-open'], 'request_id': 0}, None)
+            self.assertTrue(self.service.jobs.empty())
+        with patch('service.time.monotonic', return_value=131):
+            self.assertTrue(self.service.schedule_poll())
+
     def test_busy_state_is_shared_before_the_network_request_runs(self):
         clients = [test_service.FakeClient(), test_service.FakeClient()]
         self.service.clients = {c: True for c in clients}

@@ -5,7 +5,7 @@ const test = require('node:test');
 const ctx = vm.createContext({});
 const source = fs.readFileSync('SetupHelp.js', 'utf8');
 vm.runInContext(source.replace(/^\.pragma library\s*/, ''), ctx);
-const {render} = require('../scripts/render-setup-docs.cjs');
+const {render} = require('../scripts/render-oauth-docs.cjs');
 
 test('guide follows English/Spanish regional locales and falls back to English', () => {
   assert.equal(ctx.guide('en-GB').title, 'Set up Google sign-in');

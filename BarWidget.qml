@@ -33,6 +33,7 @@ BarWidget {
   property int requestSequence: 0
   property bool isActionRunning: false
   property bool networkBusy: false
+  property bool openRefreshPending: false
   property string pendingDetailsId: ""
   property string actionError: ""
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -48,7 +49,7 @@ BarWidget {
 
   component EnvelopeIcon: Item {
     id: envelopeRoot
-    property color iconColor: root.bar ? root.bar.foreground : Color.foreground
+    required property color iconColor
     implicitWidth: Style.bar.iconCanvas
     implicitHeight: Style.bar.iconCanvas
 
@@ -77,11 +78,20 @@ BarWidget {
   readonly property bool popoutSwitchClosing: panelLoader.item
     ? panelLoader.item.popoutSwitchClosing === true
     : false
+  readonly property var visibleAccounts: Model.visibleAccounts(accounts)
+
+  function panelAnchor() {
+    if (!settingsMode) {
+      var index = visibleAccounts.findIndex(function(account) { return account.id === selectedAccountId })
+      if (index >= 0) return accountBadges.itemAt(index) || manageButton
+    }
+    return manageButton
+  }
 
   function injectPanel() {
     if (!panelLoader.item) return
     panelLoader.item.bar = root.bar
-    panelLoader.item.anchorItem = settingsMode ? manageButton : selectedAnchor
+    panelLoader.item.anchorItem = panelAnchor()
     panelLoader.item.hostWidget = root
     panelLoader.item.accounts = root.accounts
     panelLoader.item.selectedAccountId = root.selectedAccountId
@@ -99,14 +109,17 @@ BarWidget {
   }
 
   function open() {
-    if (accounts.length === 0) {
-      settingsMode = true
-      selectedAnchor = manageButton
-    } else if (!Model.visibleAccounts(accounts).length) {
-      settingsMode = true
-    }
+    if (!Model.accountById(accounts, selectedAccountId)) settingsMode = true
+    panelLoader.active = true
     injectPanel()
-    if (panelLoader.item) panelLoader.item.open()
+    if (panelLoader.item) {
+      panelLoader.item.open()
+      requestOpenRefresh()
+    }
+  }
+
+  function requestOpenRefresh() {
+    openRefreshPending = !sendPacket(["refresh-on-open"], 0)
   }
 
   function close() {
@@ -114,34 +127,31 @@ BarWidget {
   }
 
   function toggle() {
-    if (panelLoader.item) panelLoader.item.toggle()
+    if (opened) close()
+    else open()
   }
 
   function closeForPopoutSwitch() {
     if (panelLoader.item) panelLoader.item.closeForPopoutSwitch()
   }
 
-  function showAccount(accountId, anchor) {
+  function showAccount(accountId) {
     pendingDetailsId = ""
     var wasSame = selectedAccountId === accountId && !settingsMode && opened
     selectedAccountId = accountId
     settingsMode = false
-    selectedAnchor = anchor
-    injectPanel()
     if (wasSame) close()
     else {
       open()
-      if (networkBusy || isActionRunning) pendingDetailsId = accountId
+      if (!connected || networkBusy || isActionRunning) pendingDetailsId = accountId
       else runAction(["details", accountId])
     }
   }
 
-  function showSettings(anchor) {
+  function showSettings() {
     pendingDetailsId = ""
     settingsMode = true
-    selectedAnchor = anchor || (root.accounts.length === 0 ? manageButton : selectedAnchor)
-    injectPanel()
-    if (!opened) open()
+    open()
   }
 
   function isAccountFlashing(accountId) {
@@ -171,11 +181,12 @@ BarWidget {
           stateEpoch = packet.epoch
           stateRevision = -1
           sendPacket(["language", Commons.I18n.language], 0)
+          if (openRefreshPending) requestOpenRefresh()
         }
         if (packet.epoch !== stateEpoch || Number(packet.revision) <= stateRevision) return
         stateRevision = Number(packet.revision)
-        receiveSnapshot(value)
-      } else if (packet.type === "result" && packet.request_id === requestSequence) {
+        receiveSnapshot(packet)
+      } else if (packet.type === "result" && isActionRunning && packet.request_id === requestSequence) {
         var completed = currentAction
         currentAction = []
         isActionRunning = false
@@ -201,9 +212,8 @@ BarWidget {
     }
   }
 
-  function receiveSnapshot(value) {
+  function receiveSnapshot(result) {
     try {
-      var result = JSON.parse(value)
       networkBusy = result.network_busy === true
       if (result.ok !== true) {
         lastError = String(result.error || "Could not read Gmail status")
@@ -224,10 +234,10 @@ BarWidget {
       oauthReady = result.oauth_ready === true
       oauthStatus = String(result.oauth_status || (oauthReady ? "ready" : "missing"))
       lastError = String(result.error || result.network_error || "")
-      injectPanel()
-      var selected = Model.accountById(accounts, selectedAccountId)
-      if (!settingsMode && selected && Model.messageCount(selected) === 0)
-        selectedAnchor = manageButton
+      if (opened && !settingsMode && !Model.accountById(accounts, selectedAccountId)) {
+        pendingDetailsId = ""
+        settingsMode = true
+      }
       injectPanel()
       Qt.callLater(startNextAction)
     } catch (error) {
@@ -272,14 +282,12 @@ BarWidget {
     runAction([action, accountId, String(value)])
   }
 
-  property var selectedAnchor: null
   readonly property string helperPath: decodeURIComponent(
     String(Qt.resolvedUrl("helper/main.py")).replace("file://", ""))
 
-  implicitWidth: row.implicitWidth
-  implicitHeight: row.implicitHeight
+  implicitWidth: badgeGrid.implicitWidth
+  implicitHeight: badgeGrid.implicitHeight
   onBarChanged: injectPanel()
-  onAccountsChanged: injectPanel()
   onSettingsModeChanged: injectPanel()
   onSelectedAccountIdChanged: injectPanel()
 
@@ -317,7 +325,7 @@ BarWidget {
 
   Loader {
     id: panelLoader
-    active: true
+    active: false
     source: Qt.resolvedUrl("Panel.qml")
     visible: false
     onLoaded: {
@@ -326,9 +334,13 @@ BarWidget {
     }
   }
 
-  Row {
-    id: row
+  Grid {
+    id: badgeGrid
+    rows: root.vertical ? -1 : 1
+    columns: root.vertical ? 1 : -1
     spacing: Style.space(2)
+    horizontalItemAlignment: Grid.AlignHCenter
+    verticalItemAlignment: Grid.AlignVCenter
 
     WidgetButton {
       id: manageButton
@@ -337,10 +349,11 @@ BarWidget {
       text: ""
       labelVisible: false
       hasVisualContent: true
-      fixedWidth: manageEnvelope.implicitWidth + scaledHorizontalMargin * 2
+      fixedWidth: root.vertical ? root.barSize : manageEnvelope.implicitWidth + scaledHorizontalMargin * 2
+      fixedHeight: root.vertical ? root.barSize : -1
       tooltipText: root.tr("Configuración de Gmail y añadir cuentas", "Gmail settings and add accounts")
       onPressed: function(buttonCode) {
-        if (buttonCode === Qt.LeftButton) root.showSettings(manageButton)
+        if (buttonCode === Qt.LeftButton) root.showSettings()
       }
 
       EnvelopeIcon {
@@ -351,7 +364,10 @@ BarWidget {
     }
 
     Repeater {
-      model: Model.visibleAccounts(root.accounts)
+      id: accountBadges
+      model: root.visibleAccounts
+      onItemAdded: Qt.callLater(root.injectPanel)
+      onItemRemoved: Qt.callLater(root.injectPanel)
 
       delegate: WidgetButton {
         id: accountButton
@@ -365,7 +381,8 @@ BarWidget {
         text: ""
         labelVisible: false
         hasVisualContent: true
-        fixedWidth: accountLabel.implicitWidth + scaledHorizontalMargin * 2
+        fixedWidth: root.vertical ? root.barSize : accountLabel.implicitWidth + scaledHorizontalMargin * 2
+        fixedHeight: root.vertical ? Math.max(root.barSize, accountLabel.implicitHeight + Style.space(4)) : -1
         tooltipText: Model.escapeMarkup(account.enabled === false
           ? root.tr("%1 — pausada", "%1 — paused").arg(account.email)
           : (root.language === "auto"
@@ -375,25 +392,34 @@ BarWidget {
         onPressed: function(buttonCode) {
           root.stopFlashing(account.id)
           if (buttonCode === Qt.LeftButton) {
-            if (account.enabled === false) root.showSettings(accountButton)
-            else root.showAccount(account.id, accountButton)
+            if (account.enabled === false) root.showSettings()
+            else root.showAccount(account.id)
           }
-          else if (buttonCode === Qt.RightButton) root.showSettings(accountButton)
+          else if (buttonCode === Qt.RightButton) root.showSettings()
         }
 
-        Row {
+        Grid {
           id: accountLabel
           anchors.centerIn: parent
+          rows: root.vertical ? -1 : 1
+          columns: root.vertical ? 1 : -1
           spacing: Style.space(3)
+          horizontalItemAlignment: Grid.AlignHCenter
+          verticalItemAlignment: Grid.AlignVCenter
 
           Text {
             text: Model.normalizedInitial(accountButton.account.initial, accountButton.account.email)
             textFormat: Text.PlainText
+            width: root.vertical ? Math.max(1, root.barSize - 2 * accountButton.scaledHorizontalMargin) : implicitWidth
+            fontSizeMode: root.vertical ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: 8
+            elide: Text.ElideRight
             color: accountButton.account.enabled === false
               ? Qt.rgba(accountButton.foreground.r, accountButton.foreground.g, accountButton.foreground.b, 0.45)
               : accountButton.foreground
             font.family: accountButton.fontFamily
             font.pixelSize: accountButton.fontSize
+            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
           }
 
@@ -401,7 +427,7 @@ BarWidget {
             id: countBadge
             readonly property bool active: accountButton.unreadCount > 0 && accountButton.account.enabled !== false
             readonly property bool flashFill: accountButton.isFlashing && accountButton.flashOn
-            width: Style.space(24)
+            width: root.vertical ? Math.min(root.barSize, Style.space(24)) : Style.space(24)
             height: Style.space(15)
             radius: Style.space(3)
             color: flashFill ? accountButton.activeColor : "transparent"
@@ -410,14 +436,13 @@ BarWidget {
               : accountButton.account.enabled === false
                 ? Qt.rgba(accountButton.foreground.r, accountButton.foreground.g, accountButton.foreground.b, 0.45)
                 : Qt.darker(accountButton.foreground, 1.7)
-            anchors.verticalCenter: parent.verticalCenter
 
             Text {
               id: countLabel
               anchors.centerIn: parent
               text: accountButton.unreadCount > 99 ? "99+" : Commons.I18n.formatNumber(accountButton.unreadCount)
               textFormat: Text.PlainText
-              color: countBadge.flashFill ? Color.background
+              color: countBadge.flashFill ? Commons.Color.background
                 : countBadge.active ? accountButton.activeColor
                 : accountButton.account.enabled === false
                 ? Qt.rgba(accountButton.foreground.r, accountButton.foreground.g, accountButton.foreground.b, 0.45)

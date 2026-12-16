@@ -18,7 +18,7 @@ A lightweight personal Omarchy bar widget that checks multiple Gmail accounts wi
 
 - One account badge per account with unread messages. The user chooses a one-to-seven-character label and can reorder accounts.
 - Clicking an account badge shows sender and subject in pages of 50 unread Inbox messages; use **Load messages** to fetch another page. The plugin never reads message bodies and has no mail actions. Clicking an account stops any active new-mail flashing immediately.
-- Header includes a manual **Update** button to immediately query Gmail on demand.
+- Opening the widget checks all active accounts. All monitors share one refresh at a time, and the header still offers a manual **Update** button.
 - Account headings and separators follow Omarchy's live popup-border color. Sender display names use the theme accent, without bold; subjects use the normal theme foreground.
 - Themed styling with dynamic Omarchy tokens: "Add Gmail account" button uses the active theme's green (`themeGreen` from `colors.toml` / `Color.accent`) with a 2 px thick border; "Remove" and confirmation use urgent red (`themeRed` from `Color.urgent` / `colors.toml`).
 - Cleaner two-line layout per account: top line has reorder arrows (`↑` and `↓`), status dot, email address, and label field; bottom line has desktop alerts toggle (`Ui.ToggleSwitch`), pause/resume button, and remove button.
@@ -56,9 +56,9 @@ omarchy plugin remove eprom.gmail-notifier
 
 Requirements: **Omarchy 4.5 or newer**, `python3`, `python-gobject` (Gio/GLib introspection), `libsecret` (including the Secret typelib), and an unlocked Secret Service in the desktop session. The plugin does not install these packages. A Python virtual environment without the system introspection modules is not supported. `notify-send`, `busctl` and `secret-tool` are not used by this version.
 
-### Omarchy 4.5 compatibility
+### Omarchy compatibility
 
-The plugin uses Omarchy's schema 1 `bar-widget` contract and is compatible with Omarchy 4.5 (Quattro). Validate a checkout before enabling it:
+The plugin uses Omarchy's schema 1 `bar-widget` contract. CI runs the official validators and tests the plugin's panel against the QML base components from Omarchy 4.5.0 and 4.6.1. The Qt test uses substitutes for the Wayland popup, theme, and IPC. For a desktop check, open the panel from the envelope, switch to another bar panel with Tab and back with Shift+Tab, and check that notification acknowledgements and refreshes reach both monitors.
 
 ```bash
 omarchy plugin validate .

@@ -46,6 +46,40 @@ class ServiceTests(unittest.TestCase):
         self.service.publish();self.service.publish()
         self.assertEqual(len(client.messages),1);self.assertEqual(h.CONFIG_PATH.stat().st_mtime_ns,stamp)
 
+    def test_joining_monitor_gets_current_state_without_rebroadcast(self):
+        first = FakeClient()
+        self.service.clients = {first: True}
+        self.service.publish()
+        second = FakeClient()
+        self.service.clients[second] = True
+        self.service.publish(new_client=second)
+        self.assertEqual(len(first.messages), 1)
+        self.assertEqual(first.messages, second.messages)
+        self.service.execute(['set-initial', 'a', 'NEW'])
+        self.assertEqual(first.messages, second.messages)
+        self.assertEqual([msg['revision'] for msg in second.messages], [1, 2])
+
+    def test_poll_reads_config_only_when_changed_and_rejects_corruption(self):
+        config = h.load_config()
+        config['accounts'][0]['enabled'] = True
+        h.save_config(config)
+        self.service.last_poll = 0
+        with patch.object(h, 'load_config', wraps=h.load_config) as load, \
+                patch('service.time.monotonic', return_value=90):
+            self.assertFalse(self.service.poll_due())
+            self.assertFalse(self.service.poll_due())
+            self.assertEqual(load.call_count, 1)
+            config['poll_interval_minutes'] = 1
+            h.save_config(config)
+            self.assertTrue(self.service.poll_due())
+            config['accounts'][0]['enabled'] = False
+            h.save_config(config)
+            self.assertFalse(self.service.poll_due())
+            self.assertEqual(load.call_count, 3)
+            h.CONFIG_PATH.write_text('{invalid')
+            self.assertFalse(self.service.schedule_poll())
+            self.assertTrue(self.service.jobs.empty())
+
     def test_acknowledgement_does_not_wait_for_network_worker(self):
         from alerts import AlertStore
         store=AlertStore(self.directory);store.observe('a',['old'],True,60);store.observe('a',['new'],True,60)

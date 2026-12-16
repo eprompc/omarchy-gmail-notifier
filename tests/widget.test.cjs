@@ -9,9 +9,12 @@ function widget() {
     connected: false, stateEpoch: '', stateRevision: -1,
     accounts: [], alerts: {}, actionQueue: [], currentAction: [], requestSequence: 0,
     isActionRunning: false, networkBusy: false, pendingDetailsId: '', actionError: '', settingsMode: true, opened: false,
+    openRefreshPending: false,
     flashDurationSeconds: 60, flashUntilClicked: false, pollIntervalMinutes: 2,
     fontSizeOffset: 0, panelWidth: 376, language: 'auto', oauthReady: false,
     lastError: '', selectedAccountId: '',
+    manageButton: {}, visibleAccounts: [], accountBadges: {itemAt: () => null},
+    panelLoader: {item: {open() {ctx.opened = true;}, close() {ctx.opened = false;}}},
     Commons: {I18n: {language: 'es'}},
     Qt: {callLater: fn => fn()}, clientProcess: {write: line => sent.push(JSON.parse(line))},
     injectPanel() {},
@@ -20,7 +23,8 @@ function widget() {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync('Model.js', 'utf8').replace(/^\.pragma library\s*/, ''), ctx);
   ctx.Model = ctx;
-  for (const name of ['sendPacket', 'receivePacket', 'receiveSnapshot', 'runAction', 'startNextAction']) {
+  for (const name of ['panelAnchor', 'open', 'requestOpenRefresh', 'close', 'showSettings', 'showAccount',
+    'sendPacket', 'receivePacket', 'receiveSnapshot', 'runAction', 'startNextAction']) {
     const start = source.indexOf('  function ' + name + '(');
     let end = source.indexOf('\n  function ', start + 1);
     if (end < 0) end = source.length;
@@ -56,6 +60,67 @@ test('a new service epoch is accepted after reconnecting', () => {
   const {ctx} = widget();ctx.receivePacket(state(10));ctx.connected=false;
   const fresh=JSON.parse(state(1));fresh.epoch='epoch2';ctx.receivePacket(JSON.stringify(fresh));
   assert.equal(ctx.stateEpoch,'epoch2');assert.equal(ctx.stateRevision,1);
+});
+
+test('opening from Omarchy with unread messages selects a valid settings anchor', () => {
+  const {ctx} = widget();
+  ctx.receivePacket(state(1));
+  ctx.settingsMode = false;
+  ctx.open();
+  assert.equal(ctx.opened, true);
+  assert.equal(ctx.settingsMode, true);
+  assert.equal(ctx.panelAnchor(), ctx.manageButton);
+});
+
+test('account panel follows a recreated badge and falls back when removed', () => {
+  const {ctx, sent} = widget();
+  ctx.receivePacket(state(1));
+  ctx.opened = true;
+  ctx.settingsMode = false;
+  ctx.selectedAccountId = 'a';
+  ctx.visibleAccounts = ctx.accounts;
+  const newBadge = {};
+  ctx.accountBadges.itemAt = () => newBadge;
+  assert.equal(ctx.panelAnchor(), newBadge);
+  ctx.visibleAccounts = [];
+  assert.equal(ctx.panelAnchor(), ctx.manageButton);
+  const removed = JSON.parse(state(2));
+  removed.accounts = [];
+  ctx.receivePacket(JSON.stringify(removed));
+  assert.equal(ctx.settingsMode, true);
+  assert.equal(sent.filter(packet => packet.args[0] === 'refresh-on-open').length, 0);
+});
+
+test('opening settings or a Gmail badge requests a refresh before loading details', () => {
+  const {ctx, sent} = widget();
+  ctx.receivePacket(state(1));
+  ctx.showSettings();
+  assert.equal(ctx.opened, true);
+  assert.deepEqual(sent.at(-1), {args: ['refresh-on-open'], request_id: 0});
+  ctx.showAccount('a');
+  assert.deepEqual(sent.slice(-2).map(packet => packet.args), [['refresh-on-open'], ['details', 'a']]);
+  ctx.showAccount('a');
+  assert.equal(ctx.opened, false);
+  assert.equal(sent.filter(packet => packet.args[0] === 'refresh-on-open').length, 2);
+});
+
+test('opening during initial connection sends a single refresh once connected', () => {
+  const {ctx, sent} = widget();
+  ctx.showSettings();
+  ctx.showSettings();
+  assert.equal(sent.length, 0);
+  ctx.receivePacket(state(1));
+  ctx.receivePacket(state(2));
+  assert.deepEqual(sent.filter(packet => packet.args[0] === 'refresh-on-open'),
+    [{args: ['refresh-on-open'], request_id: 0}]);
+  assert.equal(ctx.openRefreshPending, false);
+});
+
+test('fire-and-forget acknowledgement never becomes a foreground error', () => {
+  const {ctx} = widget();
+  ctx.receivePacket(state(1));
+  ctx.receivePacket('{"type":"result","request_id":0,"ok":false,"error":"Expired alert"}');
+  assert.equal(ctx.actionError, '');
 });
 
 test('refresh clicks on a busy monitor never enqueue more network requests', () => {
